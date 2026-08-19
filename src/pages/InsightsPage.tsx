@@ -1,0 +1,84 @@
+import { useMemo, useState } from 'react'
+import type { DayLog, Habit } from '../types'
+import { addDays, addMonths, formatMonthYear, formatShortDate, formatShortDay, formatWeekRange, getMonth, getWeek, toDateKey } from '../lib/date'
+import { getBestStreak, getDayScore, getHabitProgress, getStreak } from '../lib/tracker'
+import { Icon } from '../components/Icon'
+import { LineChart } from '../components/LineChart'
+
+interface InsightsPageProps {
+  habits: Habit[]
+  logs: Record<string, DayLog>
+  onOpenMenu: () => void
+}
+
+type InsightRange = 'week' | 'month'
+
+export function InsightsPage({ habits, logs, onOpenMenu }: InsightsPageProps) {
+  const [selectedHabitId, setSelectedHabitId] = useState(habits[0]?.id ?? '')
+  const [range, setRange] = useState<InsightRange>('week')
+  const [anchorDate, setAnchorDate] = useState(new Date())
+  const selectedHabit = habits.find((habit) => habit.id === selectedHabitId) ?? habits[0]
+  const rangeDates = useMemo(() => range === 'week' ? getWeek(anchorDate, 1) : getMonth(anchorDate), [anchorDate, range])
+  const rangeLabel = range === 'week' ? formatWeekRange(anchorDate) : formatMonthYear(anchorDate)
+
+  const points = useMemo(() => selectedHabit ? rangeDates.map((date, index) => ({
+    label: range === 'week' || index === 0 || index === rangeDates.length - 1 || date.getDate() % 5 === 0 ? (range === 'week' ? formatShortDay(date).slice(0, 2) : String(date.getDate())) : '',
+    hint: formatShortDate(date),
+    value: logs[toDateKey(date)]?.values[selectedHabit.id] ?? 0,
+  })) : [], [selectedHabit, rangeDates, range, logs])
+
+  const daysWithLogs = rangeDates.filter((date) => logs[toDateKey(date)])
+  const averageScore = daysWithLogs.length ? Math.round(daysWithLogs.reduce((sum, date) => sum + getDayScore(habits.filter((habit) => habit.schedule.includes(date.getDay())), logs[toDateKey(date)]), 0) / daysWithLogs.length) : 0
+  const topHabit = [...habits].sort((a, b) => {
+    const score = (habit: Habit) => {
+      const scheduled = daysWithLogs.filter((date) => habit.schedule.includes(date.getDay()))
+      return scheduled.length ? scheduled.reduce((sum, date) => sum + getHabitProgress(habit, logs[toDateKey(date)]?.values[habit.id] ?? 0), 0) / scheduled.length : 0
+    }
+    return score(b) - score(a)
+  })[0]
+  const topHabitDates = topHabit ? daysWithLogs.filter((date) => topHabit.schedule.includes(date.getDay())) : []
+  const topRate = topHabit && topHabitDates.length ? Math.round(topHabitDates.reduce((sum, date) => sum + getHabitProgress(topHabit, logs[toDateKey(date)]?.values[topHabit.id] ?? 0), 0) / topHabitDates.length * 100) : 0
+
+  function movePeriod(direction: -1 | 1) {
+    setAnchorDate((current) => range === 'week' ? addDays(current, direction * 7) : addMonths(current, direction))
+  }
+
+  return (
+    <div className="page">
+      <header className="page-header">
+        <div className="page-header__title"><button className="icon-button mobile-menu" onClick={onOpenMenu} aria-label="Open navigation"><Icon name="menu" /></button><div><span className="eyebrow">LOOK BACK, LEARN FORWARD</span><h1>Insights</h1><p>Patterns without judgment. Just useful signals.</p></div></div>
+        <div className="period-pill"><Icon name="calendar" /> {rangeLabel}</div>
+      </header>
+
+      <section className="insight-metrics">
+        <article className="insight-metric"><span>Overall rhythm</span><strong>{averageScore}%</strong><small><Icon name="arrow-up" /> Based on {daysWithLogs.length} tracked days</small></article>
+        <article className="insight-metric"><span>Strongest habit</span><strong className="insight-metric__habit">{topHabit?.emoji} {topHabit?.name ?? '—'}</strong><small>{topRate}% average completion</small></article>
+        <article className="insight-metric"><span>Longest streak</span><strong>{Math.max(0, ...habits.map((habit) => getBestStreak(habit, logs)))} <i>days</i></strong><small>Your personal best</small></article>
+      </section>
+
+      <section className="chart-card card">
+        <div className="chart-card__header">
+          <div><span className="eyebrow">{range === 'week' ? 'MONDAY – SUNDAY' : 'CALENDAR MONTH'}</span><h2>Daily progress</h2><small>{rangeLabel}</small></div>
+          <div className="chart-card__actions">
+            <div className="segmented segmented--small"><button className={range === 'week' ? 'active' : ''} onClick={() => setRange('week')}>1 week</button><button className={range === 'month' ? 'active' : ''} onClick={() => setRange('month')}>Month</button></div>
+            <div className="period-arrows"><button className="icon-button" onClick={() => movePeriod(-1)} aria-label={`Previous ${range}`}><Icon name="chevron-left" /></button><button className="icon-button" onClick={() => movePeriod(1)} aria-label={`Next ${range}`}><Icon name="chevron-right" /></button></div>
+            <select value={selectedHabit?.id} onChange={(event) => setSelectedHabitId(event.target.value)} aria-label="Habit to chart">{habits.map((habit) => <option key={habit.id} value={habit.id}>{habit.emoji} {habit.name}</option>)}</select>
+          </div>
+        </div>
+        {selectedHabit ? <><LineChart points={points} color={selectedHabit.color} max={Math.max(selectedHabit.target, ...points.map((point) => point.value))} suffix={` ${selectedHabit.unit}`} /><div className="chart-legend"><span><i style={{ background: selectedHabit.color }} /> {selectedHabit.name}</span><span>Goal: {selectedHabit.target} {selectedHabit.unit}</span></div></> : <p>Add a habit to see your progress.</p>}
+      </section>
+
+      <section className="insights-columns">
+        <article className="card consistency-card"><div className="section-heading section-heading--small"><div><span className="eyebrow">COMPLETION</span><h2>Habit rhythms</h2></div></div><div className="consistency-list">
+          {habits.map((habit) => {
+            const scheduledDates = daysWithLogs.filter((date) => habit.schedule.includes(date.getDay()))
+            const rate = scheduledDates.length ? Math.round(scheduledDates.reduce((sum, date) => sum + getHabitProgress(habit, logs[toDateKey(date)]?.values[habit.id] ?? 0), 0) / scheduledDates.length * 100) : 0
+            return <div key={habit.id} className="consistency-row"><div className="habit-icon habit-icon--tiny" style={{ '--habit-color': habit.color } as React.CSSProperties}>{habit.emoji}</div><div><strong>{habit.name}</strong><div className="bar-progress"><span style={{ width: `${rate}%`, background: habit.color }} /></div></div><b>{rate}%</b></div>
+          })}
+        </div></article>
+
+        <article className="card gentle-note"><span className="gentle-note__icon">✦</span><span className="eyebrow">A USEFUL OBSERVATION</span><h2>{topHabit ? `${topHabit.name} is your strongest pattern in this period.` : 'Your patterns will appear here.'}</h2><p>{topHabit ? `Your current streak is ${getStreak(topHabit, logs)} days. Use the chart to compare individual days and adjust the goal if needed.` : 'Begin with one small action and check in honestly.'}</p><div className="gentle-note__footer"><Icon name="chart" /> Review the signal, then choose the next useful action.</div></article>
+      </section>
+    </div>
+  )
+}

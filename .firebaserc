@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "habit-tracker-3da2b"
+  },
+  "targets": {
+    "habit-tracker-3da2b": {
+      "hosting": {
+        "production": [
+          "stridehabits"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

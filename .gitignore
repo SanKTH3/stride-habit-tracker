@@ -1,0 +1,46 @@
+# Dependencies and package-manager caches
+node_modules/
+.pnpm-store/
+.npm/
+
+# Production builds and generated compiler files
+dist/
+*.tsbuildinfo
+
+# Local environment files (keep the documented placeholder file)
+.env*
+!.env.example
+*.local
+
+# Firebase local state and logs
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Private keys, certificates, and service credentials
+*.pem
+*.key
+*.p12
+*.pfx
+serviceAccount*.json
+service-account*.json
+*service-account*.json
+client_secret*.json
+credentials*.json
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Test output and temporary files
+coverage/
+.nyc_output/
+*.log
+*.tmp
+temp/
+tmp/
