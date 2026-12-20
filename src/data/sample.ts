@@ -1,4 +1,4 @@
-import type { DailyTask, Deadline, Habit, Preferences, StudySession, StudyTopic, Subject, TrackerData } from '../types'
+import type { DailyTask, Deadline, Goal, Habit, Preferences, StudySession, StudyTopic, Subject, TrackerData } from '../types'
 import { addDays, toDateKey } from '../lib/date'
 import { DEFAULT_DASHBOARD_LAYOUT } from '../lib/study'
 
@@ -116,6 +116,7 @@ export function createStarterStudyData(today = new Date()): {
   topics: StudyTopic[]
   tasks: DailyTask[]
   sessions: StudySession[]
+  goals: Goal[]
 } {
   const todayKey = toDateKey(today)
   const yesterdayKey = toDateKey(addDays(today, -1))
@@ -221,7 +222,22 @@ export function createStarterStudyData(today = new Date()): {
     },
   ]
 
-  return { subjects: STARTER_SUBJECTS, topics, tasks, sessions }
+  const goals: Goal[] = [
+    {
+      id: 'goal-semester-1',
+      title: 'Ace Algorithms Midterm (90%+)',
+      targetDate: toDateKey(addDays(today, 5)),
+      subjectId: 'cs-201',
+      milestones: [
+        { id: 'gm-1', title: 'Complete all graph lecture notes', completed: true },
+        { id: 'gm-2', title: 'Solve 10 shortest-path & DP problems', completed: false },
+        { id: 'gm-3', title: 'Take 2 timed practice exams', completed: false },
+      ],
+      createdAt: today.toISOString(),
+    },
+  ]
+
+  return { subjects: STARTER_SUBJECTS, topics, tasks, sessions, goals }
 }
 
 export function createSampleData(today = new Date()): TrackerData {

@@ -1,19 +1,27 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useAuth } from './context/AuthContext'
 import { useTracker } from './hooks/useTracker'
 import type { AppView, Habit } from './types'
 import { Sidebar } from './components/Sidebar'
+import { MobileNav } from './components/MobileNav'
 import { LoginScreen } from './components/LoginScreen'
 import { HabitModal } from './components/HabitModal'
 import { TodayPage } from './pages/TodayPage'
-import { HabitsPage } from './pages/HabitsPage'
-import { InsightsPage } from './pages/InsightsPage'
-import { SettingsPage } from './pages/SettingsPage'
-import { NotesPage } from './pages/NotesPage'
-import { DeadlinesPage } from './pages/DeadlinesPage'
-import { StudyPage } from './pages/StudyPage'
 import { ReminderAlerts } from './components/ReminderAlerts'
+import { CommandPalette } from './components/CommandPalette'
+import { WeeklyReviewModal } from './components/WeeklyReviewModal'
+import { OnboardingModal } from './components/OnboardingModal'
 import { Icon } from './components/Icon'
+import { STARTER_HABITS } from './data/sample'
+import { toDateKey } from './lib/date'
+import { isHabitComplete, makeId } from './lib/tracker'
+
+const HabitsPage = lazy(() => import('./pages/HabitsPage').then((m) => ({ default: m.HabitsPage })))
+const StudyPage = lazy(() => import('./pages/StudyPage').then((m) => ({ default: m.StudyPage })))
+const NotesPage = lazy(() => import('./pages/NotesPage').then((m) => ({ default: m.NotesPage })))
+const DeadlinesPage = lazy(() => import('./pages/DeadlinesPage').then((m) => ({ default: m.DeadlinesPage })))
+const InsightsPage = lazy(() => import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
 function isDarkColor(hex: string) {
   const value = hex.replace('#', '')
@@ -35,8 +43,24 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [habitModalOpen, setHabitModalOpen] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
+  const [commandOpen, setCommandOpen] = useState(false)
+  const [weeklyReviewOpen, setWeeklyReviewOpen] = useState(false)
+  const [onboardingOpen, setOnboardingOpen] = useState(false)
 
   const preferences = tracker.data.preferences
+  const todayKey = toDateKey(new Date())
+  const isTodayRest = (preferences.restDays ?? []).includes(todayKey)
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setCommandOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement
@@ -95,7 +119,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar view={view} onChangeView={setView} user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onAddHabit={openNewHabit} onSignOut={() => void signOutUser()} />
+      <Sidebar view={view} onChangeView={setView} user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onAddHabit={openNewHabit} onOpenCommand={() => setCommandOpen(true)} onSignOut={() => void signOutUser()} />
       <main className="main-content">
         {view === 'today' && (
           <TodayPage
@@ -119,6 +143,8 @@ export default function App() {
             onLogStudySession={(session) => void tracker.logStudySession(session)}
             onSaveDeadline={(deadline) => void tracker.saveDeadline(deadline)}
             onUpdateDashboardLayout={(dashboardLayout) => void tracker.updatePreferences({ dashboardLayout })}
+            onToggleRestDay={(key) => void tracker.toggleRestDay(key)}
+            onOpenWeeklyReview={() => setWeeklyReviewOpen(true)}
             onOpenNotes={() => setView('notes')}
             onOpenDeadlines={() => setView('deadlines')}
             onOpenStudy={() => setView('study')}
@@ -130,29 +156,99 @@ export default function App() {
             isDemo={Boolean(user.isDemo)}
           />
         )}
-        {view === 'habits' && <HabitsPage selectedDate={selectedDate} onSelectDate={setSelectedDate} habits={tracker.data.habits} logs={tracker.data.logs} onAdd={openNewHabit} onEdit={openEditHabit} onToggleArchive={(id) => void tracker.toggleArchiveHabit(id)} onDelete={(id) => void tracker.deleteHabit(id)} onReorder={(activeId, targetId, visibleIds) => void tracker.reorderHabits(activeId, targetId, visibleIds)} onOpenMenu={() => setSidebarOpen(true)} />}
-        {view === 'study' && (
-          <StudyPage
-            subjects={tracker.data.subjects}
-            topics={tracker.data.topics}
-            sessions={tracker.data.sessions}
-            habits={tracker.data.habits}
-            onSaveSubject={(subject) => void tracker.saveSubject(subject)}
-            onDeleteSubject={(id) => void tracker.deleteSubject(id)}
-            onSaveTopic={(topic) => void tracker.saveTopic(topic)}
-            onReviewTopic={(id, confidence) => void tracker.reviewTopic(id, confidence)}
-            onDeleteTopic={(id) => void tracker.deleteTopic(id)}
-            onLogSession={(session) => void tracker.logStudySession(session)}
-            onOpenMenu={() => setSidebarOpen(true)}
-          />
-        )}
-        {view === 'notes' && <NotesPage logs={tracker.data.logs} selectedDate={selectedDate} onSelectDate={setSelectedDate} onCreateNote={(date, note, mood) => void tracker.createNote(date, note, mood)} onSaveNote={(date, note) => void tracker.saveNote(date, note)} onDeleteNote={(date, noteId) => void tracker.deleteNote(date, noteId)} onOpenMenu={() => setSidebarOpen(true)} />}
-        {view === 'deadlines' && <DeadlinesPage deadlines={tracker.data.deadlines} subjects={tracker.data.subjects} onSave={(deadline) => void tracker.saveDeadline(deadline)} onDelete={(id) => void tracker.deleteDeadline(id)} onOpenMenu={() => setSidebarOpen(true)} />}
-        {view === 'insights' && <InsightsPage habits={tracker.data.habits} logs={tracker.data.logs} subjects={tracker.data.subjects} sessions={tracker.data.sessions} onOpenMenu={() => setSidebarOpen(true)} />}
-        {view === 'settings' && <SettingsPage preferences={preferences} user={user} firebaseConfigured={configured} firebaseError={configurationError} onUpdate={(updates) => void tracker.updatePreferences(updates)} onResetDemo={tracker.resetDemo} onExport={exportData} onImport={(imported) => tracker.importData(imported)} onSignIn={signIn} onSignOut={signOutUser} onOpenMenu={() => setSidebarOpen(true)} />}
+        <Suspense fallback={<div className="page-loader"><i /></div>}>
+          {view === 'habits' && <HabitsPage selectedDate={selectedDate} onSelectDate={setSelectedDate} habits={tracker.data.habits} logs={tracker.data.logs} restDays={preferences.restDays} onAdd={openNewHabit} onEdit={openEditHabit} onToggleArchive={(id) => void tracker.toggleArchiveHabit(id)} onDelete={(id) => void tracker.deleteHabit(id)} onReorder={(activeId, targetId, visibleIds) => void tracker.reorderHabits(activeId, targetId, visibleIds)} onOpenMenu={() => setSidebarOpen(true)} />}
+          {view === 'study' && (
+            <StudyPage
+              subjects={tracker.data.subjects}
+              topics={tracker.data.topics}
+              sessions={tracker.data.sessions}
+              habits={tracker.data.habits}
+              goals={tracker.data.goals}
+              onSaveSubject={(subject) => void tracker.saveSubject(subject)}
+              onDeleteSubject={(id) => void tracker.deleteSubject(id)}
+              onSaveTopic={(topic) => void tracker.saveTopic(topic)}
+              onReviewTopic={(id, confidence) => void tracker.reviewTopic(id, confidence)}
+              onDeleteTopic={(id) => void tracker.deleteTopic(id)}
+              onLogSession={(session) => void tracker.logStudySession(session)}
+              onSaveGoal={(goal) => void tracker.saveGoal(goal)}
+              onDeleteGoal={(id) => void tracker.deleteGoal(id)}
+              onOpenMenu={() => setSidebarOpen(true)}
+            />
+          )}
+          {view === 'notes' && <NotesPage logs={tracker.data.logs} selectedDate={selectedDate} onSelectDate={setSelectedDate} onCreateNote={(date, note, mood) => void tracker.createNote(date, note, mood)} onSaveNote={(date, note) => void tracker.saveNote(date, note)} onDeleteNote={(date, noteId) => void tracker.deleteNote(date, noteId)} onOpenMenu={() => setSidebarOpen(true)} />}
+          {view === 'deadlines' && <DeadlinesPage deadlines={tracker.data.deadlines} subjects={tracker.data.subjects} onSave={(deadline) => void tracker.saveDeadline(deadline)} onDelete={(id) => void tracker.deleteDeadline(id)} onOpenMenu={() => setSidebarOpen(true)} />}
+          {view === 'insights' && <InsightsPage habits={tracker.data.habits} logs={tracker.data.logs} subjects={tracker.data.subjects} sessions={tracker.data.sessions} restDays={preferences.restDays} onOpenMenu={() => setSidebarOpen(true)} />}
+          {view === 'settings' && <SettingsPage preferences={preferences} user={user} firebaseConfigured={configured} firebaseError={configurationError} onUpdate={(updates) => void tracker.updatePreferences(updates)} onResetDemo={tracker.resetDemo} onExport={exportData} onImport={(imported) => tracker.importData(imported)} onOpenOnboarding={() => setOnboardingOpen(true)} onSignIn={signIn} onSignOut={signOutUser} onOpenMenu={() => setSidebarOpen(true)} />}
+        </Suspense>
       </main>
 
+      <MobileNav view={view} onChangeView={setView} onOpenMore={() => setSidebarOpen(true)} />
+
       {habitModalOpen && <HabitModal habit={editingHabit} onClose={() => setHabitModalOpen(false)} onSave={(habit) => { void tracker.saveHabit(habit); setHabitModalOpen(false) }} />}
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        habits={tracker.data.habits}
+        todayValues={tracker.data.logs[todayKey]?.values ?? {}}
+        isRestDay={isTodayRest}
+        onNavigate={setView}
+        onQuickAddTask={(title) => void tracker.saveTask({
+          id: makeId('task'),
+          title,
+          date: todayKey,
+          completed: false,
+          isPriority: true,
+          createdAt: new Date().toISOString(),
+        })}
+        onToggleHabit={(habit) => {
+          const current = tracker.data.logs[todayKey]?.values[habit.id] ?? 0
+          const next = habit.trackingType === 'check'
+            ? (isHabitComplete(habit, current) ? 0 : 1)
+            : Number((current + 1).toFixed(2))
+          void tracker.updateValue(todayKey, habit.id, next)
+        }}
+        onAddHabit={openNewHabit}
+        onOpenWeeklyReview={() => setWeeklyReviewOpen(true)}
+        onToggleRestDay={() => void tracker.toggleRestDay(todayKey)}
+        onApplyTheme={(accent, pageColor) => void tracker.updatePreferences({ accent, pageColor })}
+      />
+
+      {weeklyReviewOpen && (
+        <WeeklyReviewModal
+          habits={tracker.data.habits}
+          logs={tracker.data.logs}
+          tasks={tracker.data.tasks}
+          sessions={tracker.data.sessions}
+          deadlines={tracker.data.deadlines}
+          onSaveReview={(dateKey, text, mood) => void tracker.createNote(dateKey, text, mood)}
+          onClose={() => setWeeklyReviewOpen(false)}
+        />
+      )}
+
+      {(onboardingOpen || preferences.onboardingCompleted === false) && (
+        <OnboardingModal
+          initialName={preferences.displayName}
+          initialAccent={preferences.accent}
+          initialPageColor={preferences.pageColor}
+          onSkip={() => {
+            setOnboardingOpen(false)
+            void tracker.updatePreferences({ onboardingCompleted: true })
+          }}
+          onComplete={({ displayName, accent, pageColor, subjects, selectedHabitIds }) => {
+            setOnboardingOpen(false)
+            void tracker.updatePreferences({ displayName, accent, pageColor, onboardingCompleted: true })
+            subjects.forEach((subject) => void tracker.saveSubject(subject))
+            const selectedSet = new Set(selectedHabitIds)
+            STARTER_HABITS.forEach((habit) => {
+              const exists = tracker.data.habits.some((h) => h.id === habit.id)
+              if (selectedSet.has(habit.id) && !exists) void tracker.saveHabit(habit)
+              if (!selectedSet.has(habit.id) && exists) void tracker.deleteHabit(habit.id)
+            })
+          }}
+        />
+      )}
 
       <ReminderAlerts deadlines={tracker.data.deadlines} onOpen={() => setView('deadlines')} />
 

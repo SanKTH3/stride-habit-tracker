@@ -8,6 +8,8 @@ import type {
   Deadline,
   DeadlineCategory,
   DeadlineSubtask,
+  Goal,
+  GoalMilestone,
   Habit,
   Preferences,
   ReflectionNote,
@@ -234,8 +236,40 @@ function sanitizeSession(raw: unknown): StudySession | null {
   }
 }
 
+function sanitizeGoal(raw: unknown): Goal | null {
+  if (!isObject(raw)) return null
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : ''
+  const title = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : ''
+  if (!id || !title) return null
+  const milestones: GoalMilestone[] = Array.isArray(raw.milestones)
+    ? raw.milestones
+      .map((item, idx): GoalMilestone | null => {
+        if (!isObject(item)) return null
+        const mTitle = typeof item.title === 'string' ? item.title.trim() : ''
+        if (!mTitle) return null
+        return {
+          id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `ms-${idx}`,
+          title: mTitle,
+          completed: Boolean(item.completed),
+        }
+      })
+      .filter((m): m is GoalMilestone => m !== null)
+    : []
+  return {
+    id,
+    title,
+    ...(typeof raw.targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.targetDate) ? { targetDate: raw.targetDate } : {}),
+    ...(typeof raw.subjectId === 'string' && raw.subjectId.trim() ? { subjectId: raw.subjectId.trim() } : {}),
+    milestones,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+  }
+}
+
 function sanitizePreferences(raw: unknown): Preferences {
   if (!isObject(raw)) return { ...DEFAULT_PREFERENCES }
+  const restDays = Array.isArray(raw.restDays)
+    ? [...new Set(raw.restDays.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()
+    : undefined
   return {
     displayName: typeof raw.displayName === 'string' ? raw.displayName : DEFAULT_PREFERENCES.displayName,
     greeting: typeof raw.greeting === 'string' ? raw.greeting : DEFAULT_PREFERENCES.greeting,
@@ -245,6 +279,8 @@ function sanitizePreferences(raw: unknown): Preferences {
     dashboardLayout: Array.isArray(raw.dashboardLayout)
       ? normalizeDashboardLayout(raw.dashboardLayout as DashboardWidgetConfig[])
       : DEFAULT_PREFERENCES.dashboardLayout,
+    ...(restDays ? { restDays } : {}),
+    ...(typeof raw.onboardingCompleted === 'boolean' ? { onboardingCompleted: raw.onboardingCompleted } : {}),
   }
 }
 
@@ -297,10 +333,13 @@ export function parseBackupJson(jsonText: string): BackupParseResult {
   const sessions = Array.isArray(parsed.sessions)
     ? parsed.sessions.map((item) => sanitizeSession(item)).filter((item): item is StudySession => item !== null)
     : []
+  const goals = Array.isArray(parsed.goals)
+    ? parsed.goals.map((item) => sanitizeGoal(item)).filter((item): item is Goal => item !== null)
+    : []
   const preferences = sanitizePreferences(parsed.preferences)
 
   return {
-    data: { habits, logs, deadlines, subjects, topics, tasks, sessions, preferences },
+    data: { habits, logs, deadlines, subjects, topics, tasks, sessions, goals, preferences },
     summary: {
       habits: habits.length,
       days: Object.keys(logs).length,

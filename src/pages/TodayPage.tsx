@@ -44,6 +44,8 @@ interface TodayPageProps {
   onLogStudySession: (session: StudySession) => void
   onSaveDeadline: (deadline: Deadline) => void
   onUpdateDashboardLayout: (layout: DashboardWidgetConfig[]) => void
+  onToggleRestDay: (dateKey: string) => void
+  onOpenWeeklyReview: () => void
   onOpenNotes: () => void
   onOpenDeadlines: () => void
   onOpenStudy: () => void
@@ -78,6 +80,8 @@ export function TodayPage({
   onLogStudySession,
   onSaveDeadline,
   onUpdateDashboardLayout,
+  onToggleRestDay,
+  onOpenWeeklyReview,
   onOpenNotes,
   onOpenDeadlines,
   onOpenStudy,
@@ -135,6 +139,8 @@ export function TodayPage({
     [topics, selectedDate],
   )
 
+  const restDays = preferences.restDays ?? []
+  const isRestDay = restDays.includes(dateKey)
   const completedHabits = scheduledHabits.filter((habit) => isHabitComplete(habit, log?.values[habit.id] ?? 0)).length
   const dayScore = scheduledHabits.length ? getDayScore(scheduledHabits, log ?? { date: dateKey, values: {} }) : 0
   const allDone = scheduledHabits.length > 0 && completedHabits === scheduledHabits.length
@@ -439,7 +445,7 @@ export function TodayPage({
                     key={habit.id}
                     habit={habit}
                     value={log?.values[habit.id] ?? 0}
-                    streak={getStreak(habit, logs, selectedDate)}
+                    streak={getStreak(habit, logs, selectedDate, restDays)}
                     onChange={(value) => onUpdateValue(dateKey, habit.id, value)}
                     onEdit={() => onEditHabit(habit)}
                     reorder={bindingsFor(habit.id)}
@@ -600,6 +606,17 @@ export function TodayPage({
               </div>
             </div>
           )}
+          <button
+            type="button"
+            className={`button button--small ${isRestDay ? 'button--primary' : 'button--ghost'}`}
+            onClick={() => onToggleRestDay(dateKey)}
+            title="Mark this day as a planned rest day so your streaks stay protected"
+          >
+            <Icon name="moon" /> {isRestDay ? 'Rest day on' : 'Rest day'}
+          </button>
+          <button type="button" className="button button--ghost button--small" onClick={onOpenWeeklyReview}>
+            <Icon name="sparkle" /> Weekly review
+          </button>
           <button type="button" className="button button--ghost button--small" onClick={() => setCustomizerOpen(true)}>
             <Icon name="sliders" /> Customize
           </button>

@@ -24,7 +24,13 @@ export function getDayScore(habits: Habit[], log?: DayLog): number {
   return Math.round((total / habits.length) * 100)
 }
 
-export function getStreak(habit: Habit, logs: Record<string, DayLog>, until = new Date()): number {
+export function getStreak(
+  habit: Habit,
+  logs: Record<string, DayLog>,
+  until = new Date(),
+  restDays?: Set<string> | string[],
+): number {
+  const restSet = restDays ? (restDays instanceof Set ? restDays : new Set(restDays)) : null
   let streak = 0
   let cursor = until
   const firstKey = toDateKey(cursor)
@@ -36,21 +42,33 @@ export function getStreak(habit: Habit, logs: Record<string, DayLog>, until = ne
     }
   }
   for (let index = 0; index < 3660; index += 1) {
+    const key = toDateKey(cursor)
     const scheduled = habit.schedule.includes(cursor.getDay())
     if (!scheduled) {
       cursor = addDays(cursor, -1)
       continue
     }
-    const dayLog = logs[toDateKey(cursor)]
+    const dayLog = logs[key]
     const value = dayLog?.values[habit.id]
-    if (!dayLog || value === undefined || !isHabitComplete(habit, value)) break
+    if (!dayLog || value === undefined || !isHabitComplete(habit, value)) {
+      if (restSet?.has(key)) {
+        cursor = addDays(cursor, -1)
+        continue
+      }
+      break
+    }
     streak += 1
     cursor = addDays(cursor, -1)
   }
   return streak
 }
 
-export function getBestStreak(habit: Habit, logs: Record<string, DayLog>): number {
+export function getBestStreak(
+  habit: Habit,
+  logs: Record<string, DayLog>,
+  restDays?: Set<string> | string[],
+): number {
+  const restSet = restDays ? (restDays instanceof Set ? restDays : new Set(restDays)) : null
   const dates = Object.keys(logs).sort()
   if (!dates.length) return 0
   let best = 0
@@ -59,10 +77,15 @@ export function getBestStreak(habit: Habit, logs: Record<string, DayLog>): numbe
   const end = new Date(`${dates[dates.length - 1]}T12:00:00`)
   while (cursor <= end) {
     if (habit.schedule.includes(cursor.getDay())) {
-      const dayLog = logs[toDateKey(cursor)]
+      const key = toDateKey(cursor)
+      const dayLog = logs[key]
       const value = dayLog?.values[habit.id]
-      current = dayLog && value !== undefined && isHabitComplete(habit, value) ? current + 1 : 0
-      best = Math.max(best, current)
+      if (dayLog && value !== undefined && isHabitComplete(habit, value)) {
+        current += 1
+        best = Math.max(best, current)
+      } else if (!restSet?.has(key)) {
+        current = 0
+      }
     }
     cursor = addDays(cursor, 1)
   }

@@ -3,6 +3,7 @@ import type { DayLog, Habit, StudySession, Subject } from '../types'
 import { addDays, addMonths, formatMonthYear, formatShortDate, formatShortDay, formatWeekRange, getMonth, getWeek, toDateKey } from '../lib/date'
 import { getBestStreak, getDayScore, getHabitProgress, getStreak } from '../lib/tracker'
 import { getRangeSubjectHours } from '../lib/study'
+import { computeHabitCorrelations } from '../lib/correlations'
 import { Icon } from '../components/Icon'
 import { LineChart } from '../components/LineChart'
 import { ActivityHeatmap } from '../components/ActivityHeatmap'
@@ -12,12 +13,13 @@ interface InsightsPageProps {
   logs: Record<string, DayLog>
   subjects: Subject[]
   sessions: StudySession[]
+  restDays?: string[]
   onOpenMenu: () => void
 }
 
 type InsightRange = 'week' | 'month'
 
-export function InsightsPage({ habits, logs, subjects, sessions, onOpenMenu }: InsightsPageProps) {
+export function InsightsPage({ habits, logs, subjects, sessions, restDays, onOpenMenu }: InsightsPageProps) {
   const activeHabits = useMemo(() => habits.filter((habit) => !habit.archived), [habits])
   const [selectedHabitId, setSelectedHabitId] = useState(activeHabits[0]?.id ?? '')
   const [range, setRange] = useState<InsightRange>('week')
@@ -27,6 +29,7 @@ export function InsightsPage({ habits, logs, subjects, sessions, onOpenMenu }: I
   const rangeLabel = range === 'week' ? formatWeekRange(anchorDate) : formatMonthYear(anchorDate)
   const subjectHours = useMemo(() => getRangeSubjectHours(sessions, subjects, rangeDates), [sessions, subjects, rangeDates])
   const totalStudyHours = useMemo(() => Number(Object.values(subjectHours).reduce((sum, h) => sum + h, 0).toFixed(1)), [subjectHours])
+  const correlations = useMemo(() => computeHabitCorrelations(activeHabits, logs, sessions), [activeHabits, logs, sessions])
 
   const points = useMemo(() => selectedHabit ? rangeDates.map((date, index) => ({
     label: range === 'week' || index === 0 || index === rangeDates.length - 1 || date.getDate() % 5 === 0 ? (range === 'week' ? formatShortDay(date).slice(0, 2) : String(date.getDate())) : '',
@@ -60,7 +63,7 @@ export function InsightsPage({ habits, logs, subjects, sessions, onOpenMenu }: I
       <section className="insight-metrics">
         <article className="insight-metric"><span>Overall rhythm</span><strong>{averageScore}%</strong><small><Icon name="arrow-up" /> Based on {daysWithLogs.length} tracked days</small></article>
         <article className="insight-metric"><span>Strongest habit</span><strong className="insight-metric__habit">{topHabit?.emoji} {topHabit?.name ?? '—'}</strong><small>{topRate}% average completion</small></article>
-        <article className="insight-metric"><span>Longest streak</span><strong>{Math.max(0, ...activeHabits.map((habit) => getBestStreak(habit, logs)))} <i>days</i></strong><small>Your personal best</small></article>
+        <article className="insight-metric"><span>Longest streak</span><strong>{Math.max(0, ...activeHabits.map((habit) => getBestStreak(habit, logs, restDays)))} <i>days</i></strong><small>Your personal best</small></article>
       </section>
 
       <ActivityHeatmap habits={activeHabits} logs={logs} />
@@ -103,6 +106,35 @@ export function InsightsPage({ habits, logs, subjects, sessions, onOpenMenu }: I
           </div>
         </section>
       )}
+
+      <section className="card correlations-card">
+        <div className="section-heading section-heading--small">
+          <div>
+            <span className="eyebrow">MOOD × HABITS × STUDY</span>
+            <h2>Personal patterns</h2>
+          </div>
+        </div>
+        {correlations.length > 0 ? (
+          <div className="correlations-list">
+            {correlations.map((insight) => (
+              <article key={insight.id} className="correlation-item">
+                <div className="correlation-item__icon" aria-hidden="true">{insight.habitEmoji}</div>
+                <div className="correlation-item__body">
+                  <strong>{insight.headline}</strong>
+                  <small>{insight.detail}</small>
+                </div>
+                <span className={`correlation-badge ${insight.delta >= 0 ? 'correlation-badge--positive' : 'correlation-badge--negative'}`}>
+                  {insight.metric === 'mood'
+                    ? `${insight.delta > 0 ? '+' : ''}${insight.delta.toFixed(1)} mood`
+                    : `${insight.delta > 0 ? '+' : ''}${insight.delta.toFixed(1)}h`}
+                </span>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="correlations-empty">Keep logging habits, moods, and study sessions for a few days to unlock personal patterns.</p>
+        )}
+      </section>
 
       <section className="insights-columns">
         <article className="card consistency-card"><div className="section-heading section-heading--small"><div><span className="eyebrow">COMPLETION</span><h2>Habit rhythms</h2></div></div><div className="consistency-list">

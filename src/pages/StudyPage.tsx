@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import type { Habit, StudySession, StudyTopic, Subject, TopicConfidence } from '../types'
+import type { Goal, Habit, StudySession, StudyTopic, Subject, TopicConfidence } from '../types'
 import { formatShortDate, fromDateKey, toDateKey } from '../lib/date'
 import { formatMinutesAsHours, getWeeklySubjectHours, isTopicDue } from '../lib/study'
 import { makeId } from '../lib/tracker'
@@ -10,12 +10,15 @@ interface StudyPageProps {
   topics: StudyTopic[]
   sessions: StudySession[]
   habits: Habit[]
+  goals: Goal[]
   onSaveSubject: (subject: Subject) => void
   onDeleteSubject: (subjectId: string) => void
   onSaveTopic: (topic: StudyTopic) => void
   onReviewTopic: (topicId: string, confidence: TopicConfidence) => void
   onDeleteTopic: (topicId: string) => void
   onLogSession: (session: StudySession) => void
+  onSaveGoal: (goal: Goal) => void
+  onDeleteGoal: (goalId: string) => void
   onOpenMenu: () => void
 }
 
@@ -26,12 +29,15 @@ export function StudyPage({
   topics,
   sessions,
   habits,
+  goals,
   onSaveSubject,
   onDeleteSubject,
   onSaveTopic,
   onReviewTopic,
   onDeleteTopic,
   onLogSession,
+  onSaveGoal,
+  onDeleteGoal,
   onOpenMenu,
 }: StudyPageProps) {
   const [courseName, setCourseName] = useState('')
@@ -49,6 +55,12 @@ export function StudyPage({
   const [manualMinutes, setManualMinutes] = useState('45')
   const [manualIntention, setManualIntention] = useState('')
   const [manualHabitId, setManualHabitId] = useState(habits.find((h) => !h.archived && h.id === 'focused-study')?.id ?? '')
+
+  const [goalOpen, setGoalOpen] = useState(false)
+  const [goalTitle, setGoalTitle] = useState('')
+  const [goalTargetDate, setGoalTargetDate] = useState('')
+  const [goalSubjectId, setGoalSubjectId] = useState('')
+  const [goalMilestonesText, setGoalMilestonesText] = useState('')
 
   const today = new Date()
   const weeklyHours = useMemo(() => getWeeklySubjectHours(sessions, subjects, today), [sessions, subjects])
@@ -113,6 +125,36 @@ export function StudyPage({
     })
     setManualIntention('')
     setManualOpen(false)
+  }
+
+  function handleAddGoal(event: FormEvent) {
+    event.preventDefault()
+    if (!goalTitle.trim()) return
+    const milestones = goalMilestonesText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((title) => ({ id: makeId('ms'), title, completed: false }))
+    onSaveGoal({
+      id: makeId('goal'),
+      title: goalTitle.trim(),
+      ...(goalTargetDate ? { targetDate: goalTargetDate } : {}),
+      ...(goalSubjectId ? { subjectId: goalSubjectId } : {}),
+      milestones,
+      createdAt: new Date().toISOString(),
+    })
+    setGoalTitle('')
+    setGoalTargetDate('')
+    setGoalSubjectId('')
+    setGoalMilestonesText('')
+    setGoalOpen(false)
+  }
+
+  function toggleMilestone(goal: Goal, milestoneId: string) {
+    onSaveGoal({
+      ...goal,
+      milestones: goal.milestones.map((m) => (m.id === milestoneId ? { ...m, completed: !m.completed } : m)),
+    })
   }
 
   return (
@@ -295,6 +337,89 @@ export function StudyPage({
           <p className="command-empty">{topicFilter === 'due' ? 'All caught up! No topics due for review today.' : 'Add topics under your courses to track exam readiness.'}</p>
         )}
       </section>
+
+      <div className="section-heading">
+        <div><span className="eyebrow">LONG-TERM OUTCOMES</span><h2>Semester &amp; personal goals</h2></div>
+        <button className="button button--ghost button--small" onClick={() => setGoalOpen((v) => !v)}>
+          <Icon name="plus" /> Add goal
+        </button>
+      </div>
+
+      {goalOpen && (
+        <form className="study-form card" onSubmit={handleAddGoal}>
+          <div className="study-form__row">
+            <label className="field field--grow">
+              <span>Goal title</span>
+              <input autoFocus value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} placeholder="e.g. Finish semester with 3.8+ GPA or Run a 10K" required />
+            </label>
+            <label className="field">
+              <span>Linked course <em>Optional</em></span>
+              <select value={goalSubjectId} onChange={(e) => setGoalSubjectId(e.target.value)}>
+                <option value="">Personal / General</option>
+                {subjects.map((s) => <option key={s.id} value={s.id}>{s.code || s.name}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>Target date</span>
+              <input type="date" value={goalTargetDate} onChange={(e) => setGoalTargetDate(e.target.value)} />
+            </label>
+          </div>
+          <label className="field">
+            <span>Milestones <em>One per line</em></span>
+            <textarea rows={3} value={goalMilestonesText} onChange={(e) => setGoalMilestonesText(e.target.value)} placeholder={'Complete Ch. 1–5 summary\nTake 2 timed practice exams'} />
+          </label>
+          <div className="study-form__footer">
+            <span />
+            <div className="study-form__actions">
+              <button type="button" className="button button--ghost button--small" onClick={() => setGoalOpen(false)}>Cancel</button>
+              <button type="submit" className="button button--primary button--small">Save goal</button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {goals.length ? (
+        <section className="course-grid">
+          {goals.map((goal) => {
+            const subject = goal.subjectId ? subjectMap.get(goal.subjectId) : undefined
+            const done = goal.milestones.filter((m) => m.completed).length
+            const pct = goal.milestones.length ? Math.round((done / goal.milestones.length) * 100) : 0
+            return (
+              <article key={goal.id} className="course-card card" style={{ '--course-color': subject?.color ?? 'var(--accent)' } as React.CSSProperties}>
+                <div className="course-card__top">
+                  <span className="subject-pill">{subject ? (subject.code || subject.name) : 'PERSONAL GOAL'}</span>
+                  <button type="button" className="icon-button icon-button--small icon-button--danger" onClick={() => window.confirm(`Delete goal “${goal.title}”?`) && onDeleteGoal(goal.id)} aria-label={`Delete ${goal.title}`}>
+                    <Icon name="trash" />
+                  </button>
+                </div>
+                <h3>{goal.title}</h3>
+                <div className="course-card__stats">
+                  <span>{goal.milestones.length ? `${done}/${goal.milestones.length} milestones` : 'No milestones'}</span>
+                  {goal.targetDate && <span>Target {formatShortDate(fromDateKey(goal.targetDate))}</span>}
+                </div>
+                {goal.milestones.length > 0 && <div className="bar-progress"><span style={{ width: `${pct}%`, background: subject?.color ?? 'var(--accent)' }} /></div>}
+                {goal.milestones.length > 0 && (
+                  <div className="deadline-subtasks">
+                    {goal.milestones.map((m) => (
+                      <label key={m.id} className={`deadline-subtask ${m.completed ? 'deadline-subtask--done' : ''}`}>
+                        <input type="checkbox" checked={m.completed} onChange={() => toggleMilestone(goal, m.id)} />
+                        <span>{m.title}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </section>
+      ) : (
+        <section className="empty-state card">
+          <div>◎</div>
+          <h3>No goals set yet</h3>
+          <p>Connect your daily habits and study hours to bigger semester or personal milestones.</p>
+          <button className="button button--primary" onClick={() => setGoalOpen(true)}><Icon name="plus" /> Add a goal</button>
+        </section>
+      )}
 
       <div className="section-heading">
         <div><span className="eyebrow">FOCUS LOG</span><h2>Recent study sessions</h2></div>

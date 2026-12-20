@@ -18,6 +18,7 @@ import type {
   DailyTask,
   DayLog,
   Deadline,
+  Goal,
   Habit,
   Preferences,
   ReflectionNote,
@@ -58,6 +59,7 @@ function loadLocalData(): TrackerData {
         topics: parsed.topics ?? starterStudy.topics,
         tasks: parsed.tasks ?? starterStudy.tasks,
         sessions: parsed.sessions ?? starterStudy.sessions,
+        goals: parsed.goals ?? starterStudy.goals,
         preferences: {
           ...DEFAULT_PREFERENCES,
           ...parsed.preferences,
@@ -110,6 +112,7 @@ export function useTracker(user: UserProfile | null) {
           starterStudy.subjects.forEach((subject) => batch.set(doc(userRoot, 'subjects', subject.id), subject))
           starterStudy.topics.forEach((topic) => batch.set(doc(userRoot, 'topics', topic.id), topic))
           starterStudy.tasks.forEach((task) => batch.set(doc(userRoot, 'tasks', task.id), task))
+          starterStudy.goals.forEach((goal) => batch.set(doc(userRoot, 'goals', goal.id), goal))
           batch.set(preferencesRef, {
             ...DEFAULT_PREFERENCES,
             displayName: user?.displayName || DEFAULT_PREFERENCES.displayName,
@@ -131,6 +134,7 @@ export function useTracker(user: UserProfile | null) {
     let topicsReady = false
     let tasksReady = false
     let sessionsReady = false
+    let goalsReady = false
     let settingsReady = false
     const markReady = () => {
       if (
@@ -142,6 +146,7 @@ export function useTracker(user: UserProfile | null) {
         && topicsReady
         && tasksReady
         && sessionsReady
+        && goalsReady
         && settingsReady
       ) {
         setLoading(false)
@@ -229,6 +234,17 @@ export function useTracker(user: UserProfile | null) {
       markReady()
     })
 
+    const unsubscribeGoals = onSnapshot(collection(userRoot, 'goals'), (snapshot) => {
+      goalsReady = true
+      const goals = snapshot.docs.map((item) => item.data() as Goal).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      setData((current) => ({ ...current, goals }))
+      markReady()
+    }, () => {
+      goalsReady = true
+      setError('Could not sync goals.')
+      markReady()
+    })
+
     const unsubscribeSettings = onSnapshot(doc(userRoot, 'settings', 'preferences'), (snapshot) => {
       settingsReady = true
       if (snapshot.exists()) {
@@ -258,6 +274,7 @@ export function useTracker(user: UserProfile | null) {
       unsubscribeTopics()
       unsubscribeTasks()
       unsubscribeSessions()
+      unsubscribeGoals()
       unsubscribeSettings()
     }
   }, [user])
@@ -546,6 +563,37 @@ export function useTracker(user: UserProfile | null) {
     })
   }, [runCloudWrite, user])
 
+  const saveGoal = useCallback((goal: Goal) => {
+    setData((current) => ({
+      ...current,
+      goals: current.goals.some((item) => item.id === goal.id)
+        ? current.goals.map((item) => item.id === goal.id ? goal : item)
+        : [...current.goals, goal],
+    }))
+    return runCloudWrite(() => setDoc(doc(db!, 'users', user!.uid, 'goals', goal.id), goal))
+  }, [runCloudWrite, user])
+
+  const deleteGoal = useCallback((goalId: string) => {
+    setData((current) => ({ ...current, goals: current.goals.filter((item) => item.id !== goalId) }))
+    return runCloudWrite(() => deleteDoc(doc(db!, 'users', user!.uid, 'goals', goalId)))
+  }, [runCloudWrite, user])
+
+  const toggleRestDay = useCallback((dateKey: string) => {
+    const currentRest = dataRef.current.preferences.restDays ?? []
+    const nextRest = currentRest.includes(dateKey)
+      ? currentRest.filter((d) => d !== dateKey)
+      : [...currentRest, dateKey].sort()
+    setData((current) => ({
+      ...current,
+      preferences: { ...current.preferences, restDays: nextRest },
+    }))
+    return runCloudWrite(() => setDoc(
+      doc(db!, 'users', user!.uid, 'settings', 'preferences'),
+      { restDays: nextRest },
+      { merge: true },
+    ))
+  }, [runCloudWrite, user])
+
   const updatePreferences = useCallback((updates: Partial<Preferences>) => {
     setData((current) => ({ ...current, preferences: { ...current.preferences, ...updates } }))
     return runCloudWrite(() => setDoc(
@@ -564,6 +612,7 @@ export function useTracker(user: UserProfile | null) {
       topics: [...(imported.topics ?? [])].sort((a, b) => a.nextReviewDate.localeCompare(b.nextReviewDate)),
       tasks: [...(imported.tasks ?? [])],
       sessions: [...(imported.sessions ?? [])].sort((a, b) => b.completedAt.localeCompare(a.completedAt)),
+      goals: [...(imported.goals ?? [])],
       preferences: {
         ...DEFAULT_PREFERENCES,
         ...imported.preferences,
@@ -615,6 +664,9 @@ export function useTracker(user: UserProfile | null) {
       normalized.sessions.forEach((session) => {
         ops.push((batch) => batch.set(doc(userRoot, 'sessions', session.id), session))
       })
+      normalized.goals.forEach((goal) => {
+        ops.push((batch) => batch.set(doc(userRoot, 'goals', goal.id), goal))
+      })
       ops.push((batch) => batch.set(doc(userRoot, 'settings', 'preferences'), normalized.preferences, { merge: true }))
 
       const CHUNK_SIZE = 400
@@ -658,6 +710,9 @@ export function useTracker(user: UserProfile | null) {
     rolloverTasks,
     deleteTask,
     logStudySession,
+    saveGoal,
+    deleteGoal,
+    toggleRestDay,
     updatePreferences,
     importData,
     resetDemo,
@@ -687,6 +742,9 @@ export function useTracker(user: UserProfile | null) {
     rolloverTasks,
     deleteTask,
     logStudySession,
+    saveGoal,
+    deleteGoal,
+    toggleRestDay,
     updatePreferences,
     importData,
     resetDemo,

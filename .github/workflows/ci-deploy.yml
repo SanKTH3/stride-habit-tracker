@@ -1,0 +1,74 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build application
+        run: npm run build
+
+  deploy:
+    name: Deploy to Firebase Hosting
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      HAS_FIREBASE_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HABIT_TRACKER_3DA2B != '' }}
+    steps:
+      - name: Skip deploy if Firebase secret is not configured
+        if: env.HAS_FIREBASE_SECRET != 'true'
+        run: echo "Skipping Firebase Hosting deploy because FIREBASE_SERVICE_ACCOUNT_HABIT_TRACKER_3DA2B is not set."
+
+      - name: Checkout repository
+        if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies and build
+        if: env.HAS_FIREBASE_SECRET == 'true'
+        run: npm ci && npm run build
+
+      - name: Deploy to Firebase Hosting
+        if: env.HAS_FIREBASE_SECRET == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HABIT_TRACKER_3DA2B }}
+          projectId: habit-tracker-3da2b
+          target: production
+          channelId: live

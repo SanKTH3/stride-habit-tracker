@@ -115,6 +115,21 @@ export interface StudySession {
   date: string
 }
 
+export interface GoalMilestone {
+  id: string
+  title: string
+  completed: boolean
+}
+
+export interface Goal {
+  id: string
+  title: string
+  targetDate?: string
+  subjectId?: string
+  milestones: GoalMilestone[]
+  createdAt: string
+}
+
 export interface Preferences {
   displayName: string
   greeting: string
@@ -122,6 +137,8 @@ export interface Preferences {
   pageColor: string
   compactMode: boolean
   dashboardLayout?: DashboardWidgetConfig[]
+  restDays?: string[]
+  onboardingCompleted?: boolean
 }
 
 export interface TrackerData {
@@ -132,6 +149,7 @@ export interface TrackerData {
   topics: StudyTopic[]
   tasks: DailyTask[]
   sessions: StudySession[]
+  goals: Goal[]
   preferences: Preferences
 }
 

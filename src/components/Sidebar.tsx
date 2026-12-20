@@ -8,6 +8,7 @@ interface SidebarProps {
   open: boolean
   onClose: () => void
   onAddHabit: () => void
+  onOpenCommand: () => void
   onSignOut: () => void
 }
 
@@ -21,7 +22,7 @@ const NAV_ITEMS: { view: AppView; label: string; icon: IconName }[] = [
   { view: 'settings', label: '.settings', icon: 'settings' },
 ]
 
-export function Sidebar({ view, onChangeView, user, open, onClose, onAddHabit, onSignOut }: SidebarProps) {
+export function Sidebar({ view, onChangeView, user, open, onClose, onAddHabit, onOpenCommand, onSignOut }: SidebarProps) {
   return (
     <>
       {open && <button className="sidebar-backdrop" onClick={onClose} aria-label="Close navigation" />}
@@ -33,6 +34,12 @@ export function Sidebar({ view, onChangeView, user, open, onClose, onAddHabit, o
 
         <button className="button button--primary sidebar__add" onClick={onAddHabit}>
           <Icon name="plus" /> Add habit
+        </button>
+
+        <button className="sidebar__command" onClick={() => { onClose(); onOpenCommand() }}>
+          <Icon name="search" />
+          <span>Quick actions…</span>
+          <kbd>Ctrl K</kbd>
         </button>
 
         <nav className="nav" aria-label="Primary navigation">

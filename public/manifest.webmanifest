@@ -1,11 +1,11 @@
 {
   "name": ".stride",
   "short_name": ".stride",
-  "description": "A flexible habit and personal progress tracker.",
+  "description": "Stride — student daily planner, study hub, and habit tracker.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4f1ea",
-  "theme_color": "#2f7767",
+  "background_color": "#181f21",
+  "theme_color": "#5fb3a1",
   "icons": [
     {
       "src": "/stride-mark.svg",

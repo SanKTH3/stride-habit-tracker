@@ -9,6 +9,7 @@ import { useHabitReorder, type ReorderHabits } from '../hooks/useHabitReorder'
 interface HabitsPageProps {
   habits: Habit[]
   logs: Record<string, DayLog>
+  restDays?: string[]
   selectedDate: Date
   onSelectDate: (date: Date) => void
   onAdd: () => void
@@ -19,7 +20,7 @@ interface HabitsPageProps {
   onOpenMenu: () => void
 }
 
-export function HabitsPage({ habits, logs, selectedDate, onSelectDate, onAdd, onEdit, onToggleArchive, onDelete, onReorder, onOpenMenu }: HabitsPageProps) {
+export function HabitsPage({ habits, logs, restDays, selectedDate, onSelectDate, onAdd, onEdit, onToggleArchive, onDelete, onReorder, onOpenMenu }: HabitsPageProps) {
   const [filter, setFilter] = useState<'all' | Habit['kind'] | 'archived'>('all')
   const activeHabits = useMemo(() => habits.filter((habit) => !habit.archived), [habits])
   const archivedCount = habits.length - activeHabits.length
@@ -40,8 +41,8 @@ export function HabitsPage({ habits, logs, selectedDate, onSelectDate, onAdd, on
 
       <section className="habit-summary">
         <article className="metric-card"><span className="metric-card__icon"><Icon name="habits" /></span><div><strong>{activeHabits.length}</strong><span>active habits</span></div></article>
-        <article className="metric-card"><span className="metric-card__icon metric-card__icon--warm"><Icon name="flame" /></span><div><strong>{Math.max(0, ...activeHabits.map((habit) => getStreak(habit, logs)))}</strong><span>longest current streak</span></div></article>
-        <article className="metric-card"><span className="metric-card__icon metric-card__icon--purple"><Icon name="target" /></span><div><strong>{Math.max(0, ...activeHabits.map((habit) => getBestStreak(habit, logs)))}</strong><span>personal best</span></div></article>
+        <article className="metric-card"><span className="metric-card__icon metric-card__icon--warm"><Icon name="flame" /></span><div><strong>{Math.max(0, ...activeHabits.map((habit) => getStreak(habit, logs, new Date(), restDays)))}</strong><span>longest current streak</span></div></article>
+        <article className="metric-card"><span className="metric-card__icon metric-card__icon--purple"><Icon name="target" /></span><div><strong>{Math.max(0, ...activeHabits.map((habit) => getBestStreak(habit, logs, restDays)))}</strong><span>personal best</span></div></article>
       </section>
 
       <section className="history-date-nav card">
@@ -70,7 +71,7 @@ export function HabitsPage({ habits, logs, selectedDate, onSelectDate, onAdd, on
             <div className="habit-icon">{habit.emoji}</div>
             <div className="manage-habit__name"><div><h3>{habit.name}</h3><span className={`kind-pill kind-pill--${habit.kind}`}>{habit.kind === 'positive' ? 'Build' : habit.kind === 'negative' ? 'Reduce' : 'Track'}</span></div><p>{habit.description || 'No description'}</p></div>
             <div className="manage-habit__target"><span>{habit.schedule.includes(selectedDate.getDay()) ? 'Recorded this day' : 'Not scheduled'}</span><strong>{habit.schedule.includes(selectedDate.getDay()) ? `${formatHabitValue(habit, selectedLog?.values[habit.id] ?? 0)} · goal ${habit.trackingType === 'check' ? 'done' : `${habit.target} ${habit.unit}`}` : '—'}</strong></div>
-            <div className="manage-habit__streak"><Icon name="flame" /><span><strong>{getStreak(habit, logs, selectedDate)}</strong> day streak</span></div>
+            <div className="manage-habit__streak"><Icon name="flame" /><span><strong>{getStreak(habit, logs, selectedDate, restDays)}</strong> day streak</span></div>
             <div className="manage-habit__actions">
               <button className="icon-button" onClick={() => onEdit(habit)} aria-label={`Edit ${habit.name}`} title="Edit"><Icon name="edit" /></button>
               <button className="icon-button" onClick={() => onToggleArchive(habit.id)} aria-label={habit.archived ? `Restore ${habit.name}` : `Archive ${habit.name}`} title={habit.archived ? 'Restore habit' : 'Archive habit'}><Icon name={habit.archived ? 'restore' : 'archive'} /></button>

@@ -12,6 +12,7 @@ interface SettingsPageProps {
   onResetDemo: () => void
   onExport: () => void
   onImport: (data: TrackerData) => Promise<void> | void
+  onOpenOnboarding?: () => void
   onSignIn: () => Promise<void>
   onSignOut: () => Promise<void>
   onOpenMenu: () => void
@@ -26,7 +27,7 @@ const THEME_PRESETS = [
   { name: 'Sage Mist', accent: '#3d6b56', pageColor: '#edf2ee' },
 ]
 
-export function SettingsPage({ preferences, user, firebaseConfigured, firebaseError, onUpdate, onResetDemo, onExport, onImport, onSignIn, onSignOut, onOpenMenu }: SettingsPageProps) {
+export function SettingsPage({ preferences, user, firebaseConfigured, firebaseError, onUpdate, onResetDemo, onExport, onImport, onOpenOnboarding, onSignIn, onSignOut, onOpenMenu }: SettingsPageProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importFeedback, setImportFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
@@ -87,6 +88,12 @@ export function SettingsPage({ preferences, user, firebaseConfigured, firebaseEr
         <div className="settings-row"><div><strong>Accent color</strong><span>Choose any color for buttons, highlights, and active states.</span></div><label className="settings-color-wheel"><input type="color" value={preferences.accent} onChange={(event) => onUpdate({ accent: event.currentTarget.value })} aria-label="Choose accent color" /><span>{preferences.accent.toUpperCase()}</span></label></div>
         <div className="settings-row"><div><strong>Page color</strong><span>Set your workspace background. Stride adjusts the surfaces and text automatically.</span></div><label className="settings-color-wheel"><input type="color" value={preferences.pageColor} onChange={(event) => onUpdate({ pageColor: event.currentTarget.value })} aria-label="Choose page color" /><span>{preferences.pageColor.toUpperCase()}</span></label></div>
         <label className="settings-row"><div><strong>Compact cards</strong><span>Fit more habits on your daily view.</span></div><button className={`toggle ${preferences.compactMode ? 'active' : ''}`} onClick={() => onUpdate({ compactMode: !preferences.compactMode })} role="switch" aria-checked={preferences.compactMode}><span /></button></label>
+        {onOpenOnboarding && (
+          <div className="settings-row">
+            <div><strong>Setup wizard</strong><span>Re-run the 3-step guide to customize your theme, courses, and starter habits.</span></div>
+            <button type="button" className="button button--ghost button--small" onClick={onOpenOnboarding}><Icon name="sparkle" /> Run setup wizard</button>
+          </div>
+        )}
       </div></section>
 
       <section className="settings-card card"><header><span className="settings-icon settings-icon--blue"><Icon name="cloud" /></span><div><h2>Account & sync</h2><p>Keep your progress safe and available.</p></div></header><div className="settings-list">
