@@ -17,6 +17,8 @@ interface StudyPageProps {
   onReviewTopic: (topicId: string, confidence: TopicConfidence) => void
   onDeleteTopic: (topicId: string) => void
   onLogSession: (session: StudySession) => void
+  onUpdateSession: (session: StudySession) => void
+  onDeleteSession: (sessionId: string) => void
   onSaveGoal: (goal: Goal) => void
   onDeleteGoal: (goalId: string) => void
   onOpenMenu: () => void
@@ -36,6 +38,8 @@ export function StudyPage({
   onReviewTopic,
   onDeleteTopic,
   onLogSession,
+  onUpdateSession,
+  onDeleteSession,
   onSaveGoal,
   onDeleteGoal,
   onOpenMenu,
@@ -61,6 +65,12 @@ export function StudyPage({
   const [goalTargetDate, setGoalTargetDate] = useState('')
   const [goalSubjectId, setGoalSubjectId] = useState('')
   const [goalMilestonesText, setGoalMilestonesText] = useState('')
+
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
+  const [editSessionSubjectId, setEditSessionSubjectId] = useState('')
+  const [editSessionMinutes, setEditSessionMinutes] = useState('')
+  const [editSessionDate, setEditSessionDate] = useState('')
+  const [editSessionIntention, setEditSessionIntention] = useState('')
 
   const today = new Date()
   const weeklyHours = useMemo(() => getWeeklySubjectHours(sessions, subjects, today), [sessions, subjects])
@@ -155,6 +165,29 @@ export function StudyPage({
       ...goal,
       milestones: goal.milestones.map((m) => (m.id === milestoneId ? { ...m, completed: !m.completed } : m)),
     })
+  }
+
+  function startEditSession(session: StudySession) {
+    setEditingSessionId(session.id)
+    setEditSessionSubjectId(session.subjectId ?? '')
+    setEditSessionMinutes(String(session.durationMinutes))
+    setEditSessionDate(session.date)
+    setEditSessionIntention(session.intention ?? '')
+  }
+
+  function handleSaveEditSession(event: FormEvent, original: StudySession) {
+    event.preventDefault()
+    const mins = Math.max(1, Number(editSessionMinutes) || 0)
+    if (!mins) return
+    const { subjectId: _oldSub, intention: _oldInt, ...rest } = original
+    onUpdateSession({
+      ...rest,
+      ...(editSessionSubjectId ? { subjectId: editSessionSubjectId } : {}),
+      ...(editSessionIntention.trim() ? { intention: editSessionIntention.trim() } : {}),
+      durationMinutes: mins,
+      date: editSessionDate || original.date,
+    })
+    setEditingSessionId(null)
   }
 
   return (
@@ -466,8 +499,40 @@ export function StudyPage({
 
       <section className="session-list card">
         {sessions.length ? (
-          sessions.slice(0, 12).map((session) => {
+          sessions.slice(0, 20).map((session) => {
             const subject = session.subjectId ? subjectMap.get(session.subjectId) : undefined
+            const isEditing = editingSessionId === session.id
+            if (isEditing) {
+              return (
+                <form key={session.id} className="session-edit-form" onSubmit={(e) => handleSaveEditSession(e, session)}>
+                  <div className="study-form__row">
+                    <label className="field">
+                      <span>Course</span>
+                      <select value={editSessionSubjectId} onChange={(e) => setEditSessionSubjectId(e.target.value)}>
+                        <option value="">General study</option>
+                        {subjects.map((s) => <option key={s.id} value={s.id}>{s.code || s.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="field">
+                      <span>Minutes</span>
+                      <input type="number" min="1" max="600" value={editSessionMinutes} onChange={(e) => setEditSessionMinutes(e.target.value)} required />
+                    </label>
+                    <label className="field">
+                      <span>Date</span>
+                      <input type="date" value={editSessionDate} onChange={(e) => setEditSessionDate(e.target.value)} required />
+                    </label>
+                    <label className="field field--grow">
+                      <span>What did you work on?</span>
+                      <input value={editSessionIntention} onChange={(e) => setEditSessionIntention(e.target.value)} placeholder="Session notes…" />
+                    </label>
+                  </div>
+                  <div className="study-form__actions">
+                    <button type="button" className="button button--ghost button--small" onClick={() => setEditingSessionId(null)}>Cancel</button>
+                    <button type="submit" className="button button--primary button--small">Save changes</button>
+                  </div>
+                </form>
+              )
+            }
             return (
               <div key={session.id} className="session-row">
                 <span className="session-row__dot" style={{ background: subject?.color ?? 'var(--accent)' }} />
@@ -476,6 +541,20 @@ export function StudyPage({
                   <small>{subject ? `${subject.code || subject.name} · ` : ''}{formatShortDate(fromDateKey(session.date))}</small>
                 </div>
                 <span className="session-row__dur">{formatMinutesAsHours(session.durationMinutes)}</span>
+                <div className="session-row__actions">
+                  <button type="button" className="icon-button icon-button--small" onClick={() => startEditSession(session)} aria-label="Edit study session" title="Edit session">
+                    <Icon name="edit" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button icon-button--small icon-button--danger"
+                    onClick={() => window.confirm('Delete this study session?') && onDeleteSession(session.id)}
+                    aria-label="Delete study session"
+                    title="Delete session"
+                  >
+                    <Icon name="trash" />
+                  </button>
+                </div>
               </div>
             )
           })

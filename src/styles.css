@@ -867,7 +867,11 @@ svg { width: 22px; height: 22px; }
 .session-row__body { flex: 1; min-width: 0; }
 .session-row__body strong { display: block; font-size: .88rem; }
 .session-row__body small { color: var(--muted); font-size: .76rem; }
-.session-row__dur { font-weight: 800; font-size: .84rem; color: var(--accent); }
+.session-row__dur { font-weight: 800; font-size: .84rem; color: var(--accent); white-space: nowrap; }
+.session-row__actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.session-edit-form { padding: 14px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.session-edit-form:last-child { border-bottom: 0; }
+.session-edit-form .field { margin-bottom: 0; }
 
 /* Upgraded Deadlines subtasks & filters */
 .toolbar--wrap { flex-wrap: wrap; gap: 12px; }

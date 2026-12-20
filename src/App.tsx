@@ -171,6 +171,8 @@ export default function App() {
               onReviewTopic={(id, confidence) => void tracker.reviewTopic(id, confidence)}
               onDeleteTopic={(id) => void tracker.deleteTopic(id)}
               onLogSession={(session) => void tracker.logStudySession(session)}
+              onUpdateSession={(session) => void tracker.updateStudySession(session)}
+              onDeleteSession={(id) => void tracker.deleteStudySession(id)}
               onSaveGoal={(goal) => void tracker.saveGoal(goal)}
               onDeleteGoal={(id) => void tracker.deleteGoal(id)}
               onOpenMenu={() => setSidebarOpen(true)}

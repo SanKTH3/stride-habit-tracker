@@ -563,6 +563,24 @@ export function useTracker(user: UserProfile | null) {
     })
   }, [runCloudWrite, user])
 
+  const updateStudySession = useCallback((session: StudySession) => {
+    setData((current) => ({
+      ...current,
+      sessions: current.sessions
+        .map((item) => (item.id === session.id ? session : item))
+        .sort((a, b) => b.completedAt.localeCompare(a.completedAt)),
+    }))
+    return runCloudWrite(() => setDoc(doc(db!, 'users', user!.uid, 'sessions', session.id), session))
+  }, [runCloudWrite, user])
+
+  const deleteStudySession = useCallback((sessionId: string) => {
+    setData((current) => ({
+      ...current,
+      sessions: current.sessions.filter((item) => item.id !== sessionId),
+    }))
+    return runCloudWrite(() => deleteDoc(doc(db!, 'users', user!.uid, 'sessions', sessionId)))
+  }, [runCloudWrite, user])
+
   const saveGoal = useCallback((goal: Goal) => {
     setData((current) => ({
       ...current,
@@ -710,6 +728,8 @@ export function useTracker(user: UserProfile | null) {
     rolloverTasks,
     deleteTask,
     logStudySession,
+    updateStudySession,
+    deleteStudySession,
     saveGoal,
     deleteGoal,
     toggleRestDay,
@@ -742,6 +762,8 @@ export function useTracker(user: UserProfile | null) {
     rolloverTasks,
     deleteTask,
     logStudySession,
+    updateStudySession,
+    deleteStudySession,
     saveGoal,
     deleteGoal,
     toggleRestDay,
