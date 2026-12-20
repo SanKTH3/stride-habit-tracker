@@ -11,6 +11,7 @@ import { InsightsPage } from './pages/InsightsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { NotesPage } from './pages/NotesPage'
 import { DeadlinesPage } from './pages/DeadlinesPage'
+import { StudyPage } from './pages/StudyPage'
 import { ReminderAlerts } from './components/ReminderAlerts'
 import { Icon } from './components/Icon'
 
@@ -39,8 +40,8 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement
-    const accent = safeHexColor(preferences.accent, '#2f7767')
-    const pageColor = safeHexColor(preferences.pageColor, '#f4f1ea')
+    const accent = safeHexColor(preferences.accent, '#5fb3a1')
+    const pageColor = safeHexColor(preferences.pageColor, '#181f21')
     const dark = isDarkColor(pageColor)
     root.style.setProperty('--accent', accent)
     root.style.setProperty('--bg', pageColor)
@@ -96,19 +97,76 @@ export default function App() {
     <div className="app-shell">
       <Sidebar view={view} onChangeView={setView} user={user} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onAddHabit={openNewHabit} onSignOut={() => void signOutUser()} />
       <main className="main-content">
-        {view === 'today' && <TodayPage selectedDate={selectedDate} onSelectDate={setSelectedDate} habits={tracker.data.habits} logs={tracker.data.logs} deadlines={tracker.data.deadlines} preferences={preferences} onUpdateValue={(date, id, value) => void tracker.updateValue(date, id, value)} onCreateNote={(date, note, mood) => void tracker.createNote(date, note, mood)} onOpenNotes={() => setView('notes')} onOpenDeadlines={() => setView('deadlines')} onSaveDeadline={(deadline) => void tracker.saveDeadline(deadline)} onEditHabit={openEditHabit} onAddHabit={openNewHabit} onReorderHabits={(activeId, targetId, visibleIds) => void tracker.reorderHabits(activeId, targetId, visibleIds)} onOpenMenu={() => setSidebarOpen(true)} syncing={tracker.syncing} isDemo={Boolean(user.isDemo)} />}
-        {view === 'habits' && <HabitsPage selectedDate={selectedDate} onSelectDate={setSelectedDate} habits={tracker.data.habits} logs={tracker.data.logs} onAdd={openNewHabit} onEdit={openEditHabit} onDelete={(id) => void tracker.deleteHabit(id)} onReorder={(activeId, targetId, visibleIds) => void tracker.reorderHabits(activeId, targetId, visibleIds)} onOpenMenu={() => setSidebarOpen(true)} />}
+        {view === 'today' && (
+          <TodayPage
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            habits={tracker.data.habits}
+            logs={tracker.data.logs}
+            deadlines={tracker.data.deadlines}
+            subjects={tracker.data.subjects}
+            topics={tracker.data.topics}
+            tasks={tracker.data.tasks}
+            sessions={tracker.data.sessions}
+            preferences={preferences}
+            onUpdateValue={(date, id, value) => void tracker.updateValue(date, id, value)}
+            onCreateNote={(date, note, mood) => void tracker.createNote(date, note, mood)}
+            onSaveTask={(task) => void tracker.saveTask(task)}
+            onToggleTask={(taskId) => void tracker.toggleTask(taskId)}
+            onRolloverTasks={(targetDateKey) => void tracker.rolloverTasks(targetDateKey)}
+            onDeleteTask={(taskId) => void tracker.deleteTask(taskId)}
+            onReviewTopic={(topicId, confidence) => void tracker.reviewTopic(topicId, confidence)}
+            onLogStudySession={(session) => void tracker.logStudySession(session)}
+            onSaveDeadline={(deadline) => void tracker.saveDeadline(deadline)}
+            onUpdateDashboardLayout={(dashboardLayout) => void tracker.updatePreferences({ dashboardLayout })}
+            onOpenNotes={() => setView('notes')}
+            onOpenDeadlines={() => setView('deadlines')}
+            onOpenStudy={() => setView('study')}
+            onEditHabit={openEditHabit}
+            onAddHabit={openNewHabit}
+            onReorderHabits={(activeId, targetId, visibleIds) => void tracker.reorderHabits(activeId, targetId, visibleIds)}
+            onOpenMenu={() => setSidebarOpen(true)}
+            syncing={tracker.syncing}
+            isDemo={Boolean(user.isDemo)}
+          />
+        )}
+        {view === 'habits' && <HabitsPage selectedDate={selectedDate} onSelectDate={setSelectedDate} habits={tracker.data.habits} logs={tracker.data.logs} onAdd={openNewHabit} onEdit={openEditHabit} onToggleArchive={(id) => void tracker.toggleArchiveHabit(id)} onDelete={(id) => void tracker.deleteHabit(id)} onReorder={(activeId, targetId, visibleIds) => void tracker.reorderHabits(activeId, targetId, visibleIds)} onOpenMenu={() => setSidebarOpen(true)} />}
+        {view === 'study' && (
+          <StudyPage
+            subjects={tracker.data.subjects}
+            topics={tracker.data.topics}
+            sessions={tracker.data.sessions}
+            habits={tracker.data.habits}
+            onSaveSubject={(subject) => void tracker.saveSubject(subject)}
+            onDeleteSubject={(id) => void tracker.deleteSubject(id)}
+            onSaveTopic={(topic) => void tracker.saveTopic(topic)}
+            onReviewTopic={(id, confidence) => void tracker.reviewTopic(id, confidence)}
+            onDeleteTopic={(id) => void tracker.deleteTopic(id)}
+            onLogSession={(session) => void tracker.logStudySession(session)}
+            onOpenMenu={() => setSidebarOpen(true)}
+          />
+        )}
         {view === 'notes' && <NotesPage logs={tracker.data.logs} selectedDate={selectedDate} onSelectDate={setSelectedDate} onCreateNote={(date, note, mood) => void tracker.createNote(date, note, mood)} onSaveNote={(date, note) => void tracker.saveNote(date, note)} onDeleteNote={(date, noteId) => void tracker.deleteNote(date, noteId)} onOpenMenu={() => setSidebarOpen(true)} />}
-        {view === 'deadlines' && <DeadlinesPage deadlines={tracker.data.deadlines} onSave={(deadline) => void tracker.saveDeadline(deadline)} onDelete={(id) => void tracker.deleteDeadline(id)} onOpenMenu={() => setSidebarOpen(true)} />}
-        {view === 'insights' && <InsightsPage habits={tracker.data.habits} logs={tracker.data.logs} onOpenMenu={() => setSidebarOpen(true)} />}
-        {view === 'settings' && <SettingsPage preferences={preferences} user={user} firebaseConfigured={configured} firebaseError={configurationError} onUpdate={(updates) => void tracker.updatePreferences(updates)} onResetDemo={tracker.resetDemo} onExport={exportData} onSignIn={signIn} onSignOut={signOutUser} onOpenMenu={() => setSidebarOpen(true)} />}
+        {view === 'deadlines' && <DeadlinesPage deadlines={tracker.data.deadlines} subjects={tracker.data.subjects} onSave={(deadline) => void tracker.saveDeadline(deadline)} onDelete={(id) => void tracker.deleteDeadline(id)} onOpenMenu={() => setSidebarOpen(true)} />}
+        {view === 'insights' && <InsightsPage habits={tracker.data.habits} logs={tracker.data.logs} subjects={tracker.data.subjects} sessions={tracker.data.sessions} onOpenMenu={() => setSidebarOpen(true)} />}
+        {view === 'settings' && <SettingsPage preferences={preferences} user={user} firebaseConfigured={configured} firebaseError={configurationError} onUpdate={(updates) => void tracker.updatePreferences(updates)} onResetDemo={tracker.resetDemo} onExport={exportData} onImport={(imported) => tracker.importData(imported)} onSignIn={signIn} onSignOut={signOutUser} onOpenMenu={() => setSidebarOpen(true)} />}
       </main>
 
       {habitModalOpen && <HabitModal habit={editingHabit} onClose={() => setHabitModalOpen(false)} onSave={(habit) => { void tracker.saveHabit(habit); setHabitModalOpen(false) }} />}
 
       <ReminderAlerts deadlines={tracker.data.deadlines} onOpen={() => setView('deadlines')} />
 
-      {(tracker.error || authError) && <div className="error-toast"><Icon name="info" /><span>{tracker.error || authError}</span></div>}
+      {(tracker.error || authError) && (
+        <div className="error-toast" role="alert">
+          <Icon name="info" />
+          <span>{tracker.error || authError}</span>
+          {tracker.error && (
+            <button className="icon-button icon-button--small error-toast__close" onClick={tracker.clearError} aria-label="Dismiss error">
+              <Icon name="close" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

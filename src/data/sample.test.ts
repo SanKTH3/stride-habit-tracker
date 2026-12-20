@@ -10,9 +10,12 @@ describe('sample tracker data', () => {
     expect(data.logs[toDateKey(today)].notes?.[0].text).toContain('steady day')
   })
 
-  it('includes the deadline collection in tracker data', () => {
+  it('includes the academic deadline and study collections in tracker data', () => {
     const data = createSampleData(new Date(2026, 7, 15, 12))
-    expect(data.deadlines).toHaveLength(1)
+    expect(data.deadlines.length).toBeGreaterThanOrEqual(2)
     expect(data.deadlines[0].channels).toContain('inApp')
+    expect(data.subjects.length).toBeGreaterThan(0)
+    expect(data.topics.length).toBeGreaterThan(0)
+    expect(data.tasks.length).toBeGreaterThan(0)
   })
 })

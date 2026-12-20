@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DayLog, ReflectionNote } from '../types'
-import { formatLongDate, relativeDate, toDateKey } from '../lib/date'
+import { formatLongDate, fromDateKey, relativeDate, toDateKey } from '../lib/date'
 import { Icon } from '../components/Icon'
 import { MonthCalendar } from '../components/MonthCalendar'
 
@@ -46,12 +46,27 @@ export function NotesPage({ logs, selectedDate, onSelectDate, onCreateNote, onSa
   const [draft, setDraft] = useState('')
   const [mood, setMood] = useState<number>()
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
 
   useEffect(() => { setDraft(''); setMood(undefined); setExpandedId(null) }, [dateKey])
 
   const markedDates = useMemo(() => new Set(
     Object.values(logs).filter((log) => Boolean(log.notes?.length)).map((log) => log.date),
   ), [logs])
+
+  const searchResults = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
+    if (!query) return []
+    const matches: { date: string; note: ReflectionNote }[] = []
+    Object.values(logs).forEach((log) => {
+      (log.notes ?? []).forEach((note) => {
+        if (note.text.toLowerCase().includes(query)) {
+          matches.push({ date: log.date, note })
+        }
+      })
+    })
+    return matches.sort((a, b) => b.note.createdAt.localeCompare(a.note.createdAt))
+  }, [logs, searchQuery])
 
   function addNote() {
     if (!draft.trim()) return
@@ -63,8 +78,57 @@ export function NotesPage({ logs, selectedDate, onSelectDate, onCreateNote, onSa
   return (
     <div className="page">
       <header className="page-header">
-        <div className="page-header__title"><button className="icon-button mobile-menu" onClick={onOpenMenu} aria-label="Open navigation"><Icon name="menu" /></button><div><span className="eyebrow">YOUR JOURNAL</span><h1>Notes</h1><p>Choose a date, then read or add only the notes from that day.</p></div></div>
+        <div className="page-header__title"><button className="icon-button mobile-menu" onClick={onOpenMenu} aria-label="Open navigation"><Icon name="menu" /></button><div><span className="eyebrow">YOUR JOURNAL</span><h1>Notes</h1><p>Choose a date, search past thoughts, or add a new note.</p></div></div>
       </header>
+
+      <div className="notes-search card">
+        <Icon name="search" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder="Search all notes across dates…"
+          aria-label="Search all notes"
+        />
+        {searchQuery && (
+          <button className="icon-button icon-button--small" onClick={() => setSearchQuery('')} aria-label="Clear search">
+            <Icon name="close" />
+          </button>
+        )}
+      </div>
+
+      {searchQuery.trim() && (
+        <section className="notes-search-results card" aria-label="Search results">
+          <div className="notes-search-results__header">
+            <span className="eyebrow">SEARCH RESULTS</span>
+            <span>{searchResults.length} {searchResults.length === 1 ? 'match' : 'matches'}</span>
+          </div>
+          {searchResults.length ? (
+            <div className="notes-search-results__list">
+              {searchResults.map(({ date, note }) => (
+                <button
+                  key={`${date}-${note.id}`}
+                  className="notes-search-result"
+                  onClick={() => {
+                    onSelectDate(fromDateKey(date))
+                    setSearchQuery('')
+                    setTimeout(() => setExpandedId(note.id), 0)
+                  }}
+                >
+                  <span className="note-list-item__mood">{note.mood ? MOODS[note.mood - 1] : '•'}</span>
+                  <div>
+                    <strong>{formatLongDate(fromDateKey(date))}</strong>
+                    <small>{note.text}</small>
+                  </div>
+                  <Icon name="chevron-right" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="notes-search-results__empty">No notes matched “{searchQuery.trim()}”.</p>
+          )}
+        </section>
+      )}
 
       <section className="notes-workspace">
         <MonthCalendar selectedDate={selectedDate} onSelectDate={onSelectDate} markedDates={markedDates} label="Notes calendar" />

@@ -55,7 +55,7 @@ export function HabitModal({ habit, onClose, onSave }: HabitModalProps) {
       trackingType,
       target: kind === 'negative' ? Math.max(0, targetValue) : Math.max(.1, targetValue),
       unit: trackingType === 'check' ? 'done' : unit.trim() || (trackingType === 'duration' ? 'hours' : 'times'),
-      schedule: schedule.sort(),
+      schedule: [...schedule].sort((a, b) => a - b),
       createdAt: habit?.createdAt ?? new Date().toISOString(),
       ...(habit?.order === undefined ? {} : { order: habit.order }),
       ...(habit?.archived === undefined ? {} : { archived: habit.archived }),

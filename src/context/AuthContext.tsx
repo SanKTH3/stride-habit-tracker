@@ -9,11 +9,9 @@ import {
 } from 'react'
 import {
   browserLocalPersistence,
-  getRedirectResult,
   onAuthStateChanged,
   setPersistence,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
 } from 'firebase/auth'
 import { auth, googleProvider, initializeFirebase } from '../lib/firebase'
@@ -101,15 +99,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthError(authErrorMessage(cause))
         setLoading(false)
       })
-
-      try {
-        await getRedirectResult(authInstance)
-      } catch (cause) {
-        if (active) {
-          setAuthError(authErrorMessage(cause))
-          setLoading(false)
-        }
-      }
     }
 
     void startAuthentication()
@@ -128,11 +117,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setAuthError(null)
     try {
-      if (window.matchMedia('(max-width: 720px)').matches) {
-        await signInWithRedirect(authInstance, googleProvider)
-      } else {
-        await signInWithPopup(authInstance, googleProvider)
-      }
+      // Firebase's cross-origin redirect state can be blocked by modern mobile
+      // browser storage protection. A user-initiated popup opens as a temporary
+      // tab on phones and returns the credential without relying on that state.
+      await signInWithPopup(authInstance, googleProvider)
     } catch (cause) {
       setAuthError(authErrorMessage(cause))
     }

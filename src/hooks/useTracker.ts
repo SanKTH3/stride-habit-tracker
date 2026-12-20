@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   collection,
   deleteField,
@@ -10,10 +10,24 @@ import {
   setDoc,
   writeBatch,
 } from 'firebase/firestore'
-import { createSampleData, DEFAULT_PREFERENCES, STARTER_HABITS } from '../data/sample'
+import { createSampleData, createStarterStudyData, DEFAULT_PREFERENCES, STARTER_HABITS } from '../data/sample'
 import { db } from '../lib/firebase'
 import { reorderHabitSubset, sortHabitsByOrder } from '../lib/habitOrder'
-import type { DayLog, Deadline, Habit, Preferences, ReflectionNote, TrackerData, UserProfile } from '../types'
+import { getNextReviewDate, normalizeDashboardLayout } from '../lib/study'
+import type {
+  DailyTask,
+  DayLog,
+  Deadline,
+  Habit,
+  Preferences,
+  ReflectionNote,
+  StudySession,
+  StudyTopic,
+  Subject,
+  TopicConfidence,
+  TrackerData,
+  UserProfile,
+} from '../types'
 
 const LOCAL_KEY = 'stride-tracker-v1'
 
@@ -34,8 +48,22 @@ function loadLocalData(): TrackerData {
   try {
     const stored = localStorage.getItem(LOCAL_KEY)
     if (stored) {
-      const parsed = JSON.parse(stored) as TrackerData
-      return { ...parsed, habits: sortHabitsByOrder(parsed.habits ?? []), logs: normalizeLogs(parsed.logs), deadlines: parsed.deadlines ?? [], preferences: { ...DEFAULT_PREFERENCES, ...parsed.preferences } }
+      const parsed = JSON.parse(stored) as Partial<TrackerData>
+      const starterStudy = createStarterStudyData()
+      return {
+        habits: sortHabitsByOrder(parsed.habits ?? []),
+        logs: normalizeLogs(parsed.logs),
+        deadlines: parsed.deadlines ?? [],
+        subjects: parsed.subjects ?? starterStudy.subjects,
+        topics: parsed.topics ?? starterStudy.topics,
+        tasks: parsed.tasks ?? starterStudy.tasks,
+        sessions: parsed.sessions ?? starterStudy.sessions,
+        preferences: {
+          ...DEFAULT_PREFERENCES,
+          ...parsed.preferences,
+          dashboardLayout: normalizeDashboardLayout(parsed.preferences?.dashboardLayout),
+        },
+      }
     }
   } catch {
     // Fall back to sample data if storage is unavailable or malformed.
@@ -53,6 +81,8 @@ function saveLocalData(data: TrackerData) {
 
 export function useTracker(user: UserProfile | null) {
   const [data, setData] = useState<TrackerData>(() => createSampleData())
+  const dataRef = useRef(data)
+  dataRef.current = data
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,8 +104,12 @@ export function useTracker(user: UserProfile | null) {
         const preferencesRef = doc(userRoot, 'settings', 'preferences')
         const preferenceSnapshot = await getDoc(preferencesRef)
         if (!preferenceSnapshot.exists()) {
+          const starterStudy = createStarterStudyData()
           const batch = writeBatch(cloudDb)
           STARTER_HABITS.forEach((habit) => batch.set(doc(userRoot, 'habits', habit.id), habit))
+          starterStudy.subjects.forEach((subject) => batch.set(doc(userRoot, 'subjects', subject.id), subject))
+          starterStudy.topics.forEach((topic) => batch.set(doc(userRoot, 'topics', topic.id), topic))
+          starterStudy.tasks.forEach((task) => batch.set(doc(userRoot, 'tasks', task.id), task))
           batch.set(preferencesRef, {
             ...DEFAULT_PREFERENCES,
             displayName: user?.displayName || DEFAULT_PREFERENCES.displayName,
@@ -93,9 +127,25 @@ export function useTracker(user: UserProfile | null) {
     let habitsReady = false
     let logsReady = false
     let deadlinesReady = false
+    let subjectsReady = false
+    let topicsReady = false
+    let tasksReady = false
+    let sessionsReady = false
     let settingsReady = false
     const markReady = () => {
-      if (active && habitsReady && logsReady && deadlinesReady && settingsReady) setLoading(false)
+      if (
+        active
+        && habitsReady
+        && logsReady
+        && deadlinesReady
+        && subjectsReady
+        && topicsReady
+        && tasksReady
+        && sessionsReady
+        && settingsReady
+      ) {
+        setLoading(false)
+      }
     }
 
     const unsubscribeHabits = onSnapshot(collection(userRoot, 'habits'), (snapshot) => {
@@ -105,35 +155,109 @@ export function useTracker(user: UserProfile | null) {
         habits: sortHabitsByOrder(snapshot.docs.map((item) => item.data() as Habit)),
       }))
       markReady()
-    }, () => setError('Could not sync habits. Check your Firestore rules.'))
+    }, () => {
+      habitsReady = true
+      setError('Could not sync habits. Check your Firestore rules.')
+      markReady()
+    })
 
     const unsubscribeLogs = onSnapshot(collection(userRoot, 'days'), (snapshot) => {
       logsReady = true
       const logs = normalizeLogs(Object.fromEntries(snapshot.docs.map((item) => [item.id, item.data() as DayLog])))
       setData((current) => ({ ...current, logs }))
       markReady()
-    }, () => setError('Could not sync daily progress.'))
+    }, () => {
+      logsReady = true
+      setError('Could not sync daily progress.')
+      markReady()
+    })
 
     const unsubscribeDeadlines = onSnapshot(collection(userRoot, 'deadlines'), (snapshot) => {
       deadlinesReady = true
       const deadlines = snapshot.docs.map((item) => item.data() as Deadline).sort((a, b) => a.dueAt.localeCompare(b.dueAt))
       setData((current) => ({ ...current, deadlines }))
       markReady()
-    }, () => setError('Could not sync deadlines.'))
+    }, () => {
+      deadlinesReady = true
+      setError('Could not sync deadlines.')
+      markReady()
+    })
+
+    const unsubscribeSubjects = onSnapshot(collection(userRoot, 'subjects'), (snapshot) => {
+      subjectsReady = true
+      const subjects = snapshot.docs.map((item) => item.data() as Subject).sort((a, b) => a.name.localeCompare(b.name))
+      setData((current) => ({ ...current, subjects }))
+      markReady()
+    }, () => {
+      subjectsReady = true
+      setError('Could not sync courses.')
+      markReady()
+    })
+
+    const unsubscribeTopics = onSnapshot(collection(userRoot, 'topics'), (snapshot) => {
+      topicsReady = true
+      const topics = snapshot.docs.map((item) => item.data() as StudyTopic).sort((a, b) => a.nextReviewDate.localeCompare(b.nextReviewDate))
+      setData((current) => ({ ...current, topics }))
+      markReady()
+    }, () => {
+      topicsReady = true
+      setError('Could not sync study topics.')
+      markReady()
+    })
+
+    const unsubscribeTasks = onSnapshot(collection(userRoot, 'tasks'), (snapshot) => {
+      tasksReady = true
+      const tasks = snapshot.docs.map((item) => item.data() as DailyTask)
+      setData((current) => ({ ...current, tasks }))
+      markReady()
+    }, () => {
+      tasksReady = true
+      setError('Could not sync daily tasks.')
+      markReady()
+    })
+
+    const unsubscribeSessions = onSnapshot(collection(userRoot, 'sessions'), (snapshot) => {
+      sessionsReady = true
+      const sessions = snapshot.docs
+        .map((item) => item.data() as StudySession)
+        .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+      setData((current) => ({ ...current, sessions }))
+      markReady()
+    }, () => {
+      sessionsReady = true
+      setError('Could not sync study sessions.')
+      markReady()
+    })
 
     const unsubscribeSettings = onSnapshot(doc(userRoot, 'settings', 'preferences'), (snapshot) => {
       settingsReady = true
       if (snapshot.exists()) {
-        setData((current) => ({ ...current, preferences: { ...DEFAULT_PREFERENCES, ...snapshot.data() as Preferences } }))
+        const remote = snapshot.data() as Preferences
+        setData((current) => ({
+          ...current,
+          preferences: {
+            ...DEFAULT_PREFERENCES,
+            ...remote,
+            dashboardLayout: normalizeDashboardLayout(remote.dashboardLayout),
+          },
+        }))
       }
       markReady()
-    }, () => setError('Could not sync preferences.'))
+    }, () => {
+      settingsReady = true
+      setError('Could not sync preferences.')
+      markReady()
+    })
 
     return () => {
       active = false
       unsubscribeHabits()
       unsubscribeLogs()
       unsubscribeDeadlines()
+      unsubscribeSubjects()
+      unsubscribeTopics()
+      unsubscribeTasks()
+      unsubscribeSessions()
       unsubscribeSettings()
     }
   }, [user])
@@ -141,6 +265,8 @@ export function useTracker(user: UserProfile | null) {
   useEffect(() => {
     if (user?.isDemo && !loading) saveLocalData(data)
   }, [data, loading, user])
+
+  const clearError = useCallback(() => setError(null), [])
 
   const runCloudWrite = useCallback(async (write: () => Promise<void>) => {
     if (!db || !user || user.isDemo) return
@@ -156,7 +282,7 @@ export function useTracker(user: UserProfile | null) {
   }, [user])
 
   const saveHabit = useCallback((habit: Habit) => {
-    const orderedHabits = sortHabitsByOrder(data.habits)
+    const orderedHabits = sortHabitsByOrder(dataRef.current.habits)
     const existing = orderedHabits.find((item) => item.id === habit.id)
     const habitToSave: Habit = {
       ...habit,
@@ -169,11 +295,27 @@ export function useTracker(user: UserProfile | null) {
         : [...current.habits, habitToSave],
     }))
     return runCloudWrite(() => setDoc(doc(db!, 'users', user!.uid, 'habits', habit.id), habitToSave))
-  }, [data.habits, runCloudWrite, user])
+  }, [runCloudWrite, user])
+
+  const toggleArchiveHabit = useCallback((habitId: string) => {
+    const existing = dataRef.current.habits.find((item) => item.id === habitId)
+    if (!existing) return Promise.resolve()
+    const nextArchived = !existing.archived
+    setData((current) => ({
+      ...current,
+      habits: current.habits.map((item) => item.id === habitId ? { ...item, archived: nextArchived } : item),
+    }))
+    return runCloudWrite(() => setDoc(
+      doc(db!, 'users', user!.uid, 'habits', habitId),
+      { archived: nextArchived },
+      { merge: true },
+    ))
+  }, [runCloudWrite, user])
 
   const reorderHabits = useCallback((activeId: string, targetId: string, visibleIds: string[]) => {
-    const reordered = reorderHabitSubset(data.habits, visibleIds, activeId, targetId)
-    const previousOrders = new Map(data.habits.map((habit) => [habit.id, habit.order]))
+    const currentHabits = dataRef.current.habits
+    const reordered = reorderHabitSubset(currentHabits, visibleIds, activeId, targetId)
+    const previousOrders = new Map(currentHabits.map((habit) => [habit.id, habit.order]))
     const changed = reordered.filter((habit) => previousOrders.get(habit.id) !== habit.order)
     if (!changed.length) return Promise.resolve()
 
@@ -187,7 +329,7 @@ export function useTracker(user: UserProfile | null) {
       ))
       await batch.commit()
     })
-  }, [data.habits, runCloudWrite, user])
+  }, [runCloudWrite, user])
 
   const deleteHabit = useCallback((habitId: string) => {
     setData((current) => ({ ...current, habits: current.habits.filter((item) => item.id !== habitId) }))
@@ -214,7 +356,7 @@ export function useTracker(user: UserProfile | null) {
   }, [runCloudWrite, user])
 
   const saveNote = useCallback((date: string, note: ReflectionNote) => {
-    const existing = normalizeLog(data.logs[date] ?? { date, values: {} })
+    const existing = normalizeLog(dataRef.current.logs[date] ?? { date, values: {} })
     const { note: _legacyNote, mood: _legacyMood, ...cleanExisting } = existing
     const notes = existing.notes?.some((item) => item.id === note.id)
       ? existing.notes.map((item) => item.id === note.id ? note : item)
@@ -225,7 +367,7 @@ export function useTracker(user: UserProfile | null) {
       { date, notes: notes.map((item) => ({ id: item.id, text: item.text, createdAt: item.createdAt, updatedAt: item.updatedAt, ...(item.mood ? { mood: item.mood } : {}) })), note: deleteField(), mood: deleteField(), updatedAt: serverTimestamp() },
       { merge: true },
     ))
-  }, [data.logs, runCloudWrite, user])
+  }, [runCloudWrite, user])
 
   const createNote = useCallback((date: string, text: string, mood?: number) => {
     const timestamp = new Date().toISOString()
@@ -234,7 +376,7 @@ export function useTracker(user: UserProfile | null) {
   }, [saveNote])
 
   const deleteNote = useCallback((date: string, noteId: string) => {
-    const existing = normalizeLog(data.logs[date] ?? { date, values: {} })
+    const existing = normalizeLog(dataRef.current.logs[date] ?? { date, values: {} })
     const { note: _legacyNote, mood: _legacyMood, ...cleanExisting } = existing
     const notes = (existing.notes ?? []).filter((item) => item.id !== noteId)
     setData((current) => ({ ...current, logs: { ...current.logs, [date]: { ...cleanExisting, notes } } }))
@@ -243,7 +385,7 @@ export function useTracker(user: UserProfile | null) {
       { date, notes: notes.map((item) => ({ id: item.id, text: item.text, createdAt: item.createdAt, updatedAt: item.updatedAt, ...(item.mood ? { mood: item.mood } : {}) })), note: deleteField(), mood: deleteField(), updatedAt: serverTimestamp() },
       { merge: true },
     ))
-  }, [data.logs, runCloudWrite, user])
+  }, [runCloudWrite, user])
 
   const saveDeadline = useCallback((deadline: Deadline) => {
     setData((current) => ({
@@ -260,6 +402,150 @@ export function useTracker(user: UserProfile | null) {
     return runCloudWrite(() => deleteDoc(doc(db!, 'users', user!.uid, 'deadlines', deadlineId)))
   }, [runCloudWrite, user])
 
+  const saveSubject = useCallback((subject: Subject) => {
+    setData((current) => ({
+      ...current,
+      subjects: current.subjects.some((item) => item.id === subject.id)
+        ? current.subjects.map((item) => item.id === subject.id ? subject : item).sort((a, b) => a.name.localeCompare(b.name))
+        : [...current.subjects, subject].sort((a, b) => a.name.localeCompare(b.name)),
+    }))
+    return runCloudWrite(() => setDoc(doc(db!, 'users', user!.uid, 'subjects', subject.id), subject))
+  }, [runCloudWrite, user])
+
+  const deleteSubject = useCallback((subjectId: string) => {
+    setData((current) => ({
+      ...current,
+      subjects: current.subjects.filter((item) => item.id !== subjectId),
+      topics: current.topics.filter((item) => item.subjectId !== subjectId),
+    }))
+    return runCloudWrite(async () => {
+      const batch = writeBatch(db!)
+      batch.delete(doc(db!, 'users', user!.uid, 'subjects', subjectId))
+      dataRef.current.topics
+        .filter((topic) => topic.subjectId === subjectId)
+        .forEach((topic) => batch.delete(doc(db!, 'users', user!.uid, 'topics', topic.id)))
+      await batch.commit()
+    })
+  }, [runCloudWrite, user])
+
+  const saveTopic = useCallback((topic: StudyTopic) => {
+    setData((current) => ({
+      ...current,
+      topics: current.topics.some((item) => item.id === topic.id)
+        ? current.topics.map((item) => item.id === topic.id ? topic : item).sort((a, b) => a.nextReviewDate.localeCompare(b.nextReviewDate))
+        : [...current.topics, topic].sort((a, b) => a.nextReviewDate.localeCompare(b.nextReviewDate)),
+    }))
+    return runCloudWrite(() => setDoc(doc(db!, 'users', user!.uid, 'topics', topic.id), topic))
+  }, [runCloudWrite, user])
+
+  const reviewTopic = useCallback((topicId: string, confidence: TopicConfidence) => {
+    const existing = dataRef.current.topics.find((item) => item.id === topicId)
+    if (!existing) return Promise.resolve()
+    const now = new Date()
+    const reviewCount = existing.reviewCount + 1
+    const updated: StudyTopic = {
+      ...existing,
+      confidence,
+      reviewCount,
+      lastReviewedAt: now.toISOString(),
+      nextReviewDate: getNextReviewDate(now, confidence, reviewCount),
+    }
+    return saveTopic(updated)
+  }, [saveTopic])
+
+  const deleteTopic = useCallback((topicId: string) => {
+    setData((current) => ({ ...current, topics: current.topics.filter((item) => item.id !== topicId) }))
+    return runCloudWrite(() => deleteDoc(doc(db!, 'users', user!.uid, 'topics', topicId)))
+  }, [runCloudWrite, user])
+
+  const saveTask = useCallback((task: DailyTask) => {
+    setData((current) => ({
+      ...current,
+      tasks: current.tasks.some((item) => item.id === task.id)
+        ? current.tasks.map((item) => item.id === task.id ? task : item)
+        : [...current.tasks, task],
+    }))
+    return runCloudWrite(() => setDoc(doc(db!, 'users', user!.uid, 'tasks', task.id), task))
+  }, [runCloudWrite, user])
+
+  const toggleTask = useCallback((taskId: string) => {
+    const existing = dataRef.current.tasks.find((item) => item.id === taskId)
+    if (!existing) return Promise.resolve()
+    return saveTask({ ...existing, completed: !existing.completed })
+  }, [saveTask])
+
+  const rolloverTasks = useCallback((targetDateKey: string) => {
+    const stale = dataRef.current.tasks.filter((task) => !task.completed && task.date < targetDateKey)
+    if (!stale.length) return Promise.resolve()
+    const staleIds = new Set(stale.map((item) => item.id))
+    setData((current) => ({
+      ...current,
+      tasks: current.tasks.map((task) => staleIds.has(task.id) ? { ...task, date: targetDateKey } : task),
+    }))
+    return runCloudWrite(async () => {
+      const batch = writeBatch(db!)
+      stale.forEach((task) => batch.set(
+        doc(db!, 'users', user!.uid, 'tasks', task.id),
+        { date: targetDateKey },
+        { merge: true },
+      ))
+      await batch.commit()
+    })
+  }, [runCloudWrite, user])
+
+  const deleteTask = useCallback((taskId: string) => {
+    setData((current) => ({ ...current, tasks: current.tasks.filter((item) => item.id !== taskId) }))
+    return runCloudWrite(() => deleteDoc(doc(db!, 'users', user!.uid, 'tasks', taskId)))
+  }, [runCloudWrite, user])
+
+  const logStudySession = useCallback((session: StudySession) => {
+    setData((current) => ({
+      ...current,
+      sessions: [session, ...current.sessions.filter((item) => item.id !== session.id)],
+    }))
+
+    const linkedHabit = session.habitId
+      ? dataRef.current.habits.find((habit) => habit.id === session.habitId)
+      : undefined
+    let nextHabitValue: number | null = null
+    if (linkedHabit) {
+      const prev = dataRef.current.logs[session.date]?.values[linkedHabit.id] ?? 0
+      const unitLower = linkedHabit.unit.toLowerCase()
+      const delta = linkedHabit.trackingType === 'check'
+        ? 1
+        : linkedHabit.trackingType === 'duration'
+          ? (unitLower.includes('min') ? session.durationMinutes : Number((session.durationMinutes / 60).toFixed(2)))
+          : 1
+      nextHabitValue = linkedHabit.trackingType === 'check' ? 1 : Number((prev + delta).toFixed(2))
+      setData((current) => {
+        const existingLog = current.logs[session.date] ?? { date: session.date, values: {} }
+        return {
+          ...current,
+          logs: {
+            ...current.logs,
+            [session.date]: {
+              ...existingLog,
+              values: { ...existingLog.values, [linkedHabit.id]: nextHabitValue! },
+            },
+          },
+        }
+      })
+    }
+
+    return runCloudWrite(async () => {
+      const batch = writeBatch(db!)
+      batch.set(doc(db!, 'users', user!.uid, 'sessions', session.id), session)
+      if (linkedHabit && nextHabitValue !== null) {
+        batch.set(
+          doc(db!, 'users', user!.uid, 'days', session.date),
+          { date: session.date, values: { [linkedHabit.id]: nextHabitValue }, updatedAt: serverTimestamp() },
+          { merge: true },
+        )
+      }
+      await batch.commit()
+    })
+  }, [runCloudWrite, user])
+
   const updatePreferences = useCallback((updates: Partial<Preferences>) => {
     setData((current) => ({ ...current, preferences: { ...current.preferences, ...updates } }))
     return runCloudWrite(() => setDoc(
@@ -267,6 +553,77 @@ export function useTracker(user: UserProfile | null) {
       updates,
       { merge: true },
     ))
+  }, [runCloudWrite, user])
+
+  const importData = useCallback((imported: TrackerData) => {
+    const normalized: TrackerData = {
+      habits: sortHabitsByOrder(imported.habits),
+      logs: normalizeLogs(imported.logs),
+      deadlines: [...imported.deadlines].sort((a, b) => a.dueAt.localeCompare(b.dueAt)),
+      subjects: [...(imported.subjects ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+      topics: [...(imported.topics ?? [])].sort((a, b) => a.nextReviewDate.localeCompare(b.nextReviewDate)),
+      tasks: [...(imported.tasks ?? [])],
+      sessions: [...(imported.sessions ?? [])].sort((a, b) => b.completedAt.localeCompare(a.completedAt)),
+      preferences: {
+        ...DEFAULT_PREFERENCES,
+        ...imported.preferences,
+        dashboardLayout: normalizeDashboardLayout(imported.preferences?.dashboardLayout),
+      },
+    }
+    setData(normalized)
+    if (user?.isDemo) {
+      saveLocalData(normalized)
+      return Promise.resolve()
+    }
+    return runCloudWrite(async () => {
+      const userRoot = doc(db!, 'users', user!.uid)
+      const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = []
+
+      normalized.habits.forEach((habit) => {
+        ops.push((batch) => batch.set(doc(userRoot, 'habits', habit.id), habit))
+      })
+      Object.entries(normalized.logs).forEach(([date, log]) => {
+        ops.push((batch) => batch.set(
+          doc(userRoot, 'days', date),
+          {
+            date,
+            values: log.values,
+            notes: (log.notes ?? []).map((item) => ({
+              id: item.id,
+              text: item.text,
+              createdAt: item.createdAt,
+              updatedAt: item.updatedAt,
+              ...(item.mood ? { mood: item.mood } : {}),
+            })),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        ))
+      })
+      normalized.deadlines.forEach((deadline) => {
+        ops.push((batch) => batch.set(doc(userRoot, 'deadlines', deadline.id), { ...deadline, updatedAt: serverTimestamp() }))
+      })
+      normalized.subjects.forEach((subject) => {
+        ops.push((batch) => batch.set(doc(userRoot, 'subjects', subject.id), subject))
+      })
+      normalized.topics.forEach((topic) => {
+        ops.push((batch) => batch.set(doc(userRoot, 'topics', topic.id), topic))
+      })
+      normalized.tasks.forEach((task) => {
+        ops.push((batch) => batch.set(doc(userRoot, 'tasks', task.id), task))
+      })
+      normalized.sessions.forEach((session) => {
+        ops.push((batch) => batch.set(doc(userRoot, 'sessions', session.id), session))
+      })
+      ops.push((batch) => batch.set(doc(userRoot, 'settings', 'preferences'), normalized.preferences, { merge: true }))
+
+      const CHUNK_SIZE = 400
+      for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+        const batch = writeBatch(db!)
+        ops.slice(i, i + CHUNK_SIZE).forEach((op) => op(batch))
+        await batch.commit()
+      }
+    })
   }, [runCloudWrite, user])
 
   const resetDemo = useCallback(() => {
@@ -280,7 +637,9 @@ export function useTracker(user: UserProfile | null) {
     loading,
     syncing,
     error,
+    clearError,
     saveHabit,
+    toggleArchiveHabit,
     reorderHabits,
     deleteHabit,
     updateValue,
@@ -289,7 +648,47 @@ export function useTracker(user: UserProfile | null) {
     deleteNote,
     saveDeadline,
     deleteDeadline,
+    saveSubject,
+    deleteSubject,
+    saveTopic,
+    reviewTopic,
+    deleteTopic,
+    saveTask,
+    toggleTask,
+    rolloverTasks,
+    deleteTask,
+    logStudySession,
     updatePreferences,
+    importData,
     resetDemo,
-  }), [data, loading, syncing, error, saveHabit, reorderHabits, deleteHabit, updateValue, createNote, saveNote, deleteNote, saveDeadline, deleteDeadline, updatePreferences, resetDemo])
+  }), [
+    data,
+    loading,
+    syncing,
+    error,
+    clearError,
+    saveHabit,
+    toggleArchiveHabit,
+    reorderHabits,
+    deleteHabit,
+    updateValue,
+    createNote,
+    saveNote,
+    deleteNote,
+    saveDeadline,
+    deleteDeadline,
+    saveSubject,
+    deleteSubject,
+    saveTopic,
+    reviewTopic,
+    deleteTopic,
+    saveTask,
+    toggleTask,
+    rolloverTasks,
+    deleteTask,
+    logStudySession,
+    updatePreferences,
+    importData,
+    resetDemo,
+  ])
 }

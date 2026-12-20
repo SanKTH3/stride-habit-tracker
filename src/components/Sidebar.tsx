@@ -14,6 +14,7 @@ interface SidebarProps {
 const NAV_ITEMS: { view: AppView; label: string; icon: IconName }[] = [
   { view: 'today', label: '.overview', icon: 'home' },
   { view: 'habits', label: '.habits', icon: 'habits' },
+  { view: 'study', label: '.study', icon: 'book' },
   { view: 'notes', label: '.notes', icon: 'notes' },
   { view: 'deadlines', label: '.deadlines', icon: 'deadline' },
   { view: 'insights', label: '.insights', icon: 'chart' },

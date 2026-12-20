@@ -13,14 +13,20 @@ interface HabitsPageProps {
   onSelectDate: (date: Date) => void
   onAdd: () => void
   onEdit: (habit: Habit) => void
+  onToggleArchive: (habitId: string) => void
   onDelete: (habitId: string) => void
   onReorder: ReorderHabits
   onOpenMenu: () => void
 }
 
-export function HabitsPage({ habits, logs, selectedDate, onSelectDate, onAdd, onEdit, onDelete, onReorder, onOpenMenu }: HabitsPageProps) {
-  const [filter, setFilter] = useState<'all' | Habit['kind']>('all')
-  const filtered = useMemo(() => habits.filter((habit) => filter === 'all' || habit.kind === filter), [habits, filter])
+export function HabitsPage({ habits, logs, selectedDate, onSelectDate, onAdd, onEdit, onToggleArchive, onDelete, onReorder, onOpenMenu }: HabitsPageProps) {
+  const [filter, setFilter] = useState<'all' | Habit['kind'] | 'archived'>('all')
+  const activeHabits = useMemo(() => habits.filter((habit) => !habit.archived), [habits])
+  const archivedCount = habits.length - activeHabits.length
+  const filtered = useMemo(() => {
+    if (filter === 'archived') return habits.filter((habit) => Boolean(habit.archived))
+    return activeHabits.filter((habit) => filter === 'all' || habit.kind === filter)
+  }, [habits, activeHabits, filter])
   const selectedKey = toDateKey(selectedDate)
   const selectedLog = logs[selectedKey]
   const { bindingsFor } = useHabitReorder(filtered, onReorder)
@@ -33,9 +39,9 @@ export function HabitsPage({ habits, logs, selectedDate, onSelectDate, onAdd, on
       </header>
 
       <section className="habit-summary">
-        <article className="metric-card"><span className="metric-card__icon"><Icon name="habits" /></span><div><strong>{habits.length}</strong><span>active habits</span></div></article>
-        <article className="metric-card"><span className="metric-card__icon metric-card__icon--warm"><Icon name="flame" /></span><div><strong>{Math.max(0, ...habits.map((habit) => getStreak(habit, logs)))}</strong><span>longest current streak</span></div></article>
-        <article className="metric-card"><span className="metric-card__icon metric-card__icon--purple"><Icon name="target" /></span><div><strong>{Math.max(0, ...habits.map((habit) => getBestStreak(habit, logs)))}</strong><span>personal best</span></div></article>
+        <article className="metric-card"><span className="metric-card__icon"><Icon name="habits" /></span><div><strong>{activeHabits.length}</strong><span>active habits</span></div></article>
+        <article className="metric-card"><span className="metric-card__icon metric-card__icon--warm"><Icon name="flame" /></span><div><strong>{Math.max(0, ...activeHabits.map((habit) => getStreak(habit, logs)))}</strong><span>longest current streak</span></div></article>
+        <article className="metric-card"><span className="metric-card__icon metric-card__icon--purple"><Icon name="target" /></span><div><strong>{Math.max(0, ...activeHabits.map((habit) => getBestStreak(habit, logs)))}</strong><span>personal best</span></div></article>
       </section>
 
       <section className="history-date-nav card">
@@ -51,6 +57,7 @@ export function HabitsPage({ habits, logs, selectedDate, onSelectDate, onAdd, on
       <div className="toolbar">
         <div className="filter-tabs">
           {(['all', 'positive', 'negative', 'neutral'] as const).map((item) => <button key={item} className={filter === item ? 'active' : ''} onClick={() => setFilter(item)}>{item === 'all' ? 'All habits' : item === 'positive' ? 'Good' : item === 'negative' ? 'Reduce' : 'Neutral'}</button>)}
+          <button className={filter === 'archived' ? 'active' : ''} onClick={() => setFilter('archived')}>Archived{archivedCount > 0 ? ` (${archivedCount})` : ''}</button>
         </div>
         <span>{filtered.length} {filtered.length === 1 ? 'habit' : 'habits'}</span>
       </div>
@@ -64,12 +71,16 @@ export function HabitsPage({ habits, logs, selectedDate, onSelectDate, onAdd, on
             <div className="manage-habit__name"><div><h3>{habit.name}</h3><span className={`kind-pill kind-pill--${habit.kind}`}>{habit.kind === 'positive' ? 'Build' : habit.kind === 'negative' ? 'Reduce' : 'Track'}</span></div><p>{habit.description || 'No description'}</p></div>
             <div className="manage-habit__target"><span>{habit.schedule.includes(selectedDate.getDay()) ? 'Recorded this day' : 'Not scheduled'}</span><strong>{habit.schedule.includes(selectedDate.getDay()) ? `${formatHabitValue(habit, selectedLog?.values[habit.id] ?? 0)} · goal ${habit.trackingType === 'check' ? 'done' : `${habit.target} ${habit.unit}`}` : '—'}</strong></div>
             <div className="manage-habit__streak"><Icon name="flame" /><span><strong>{getStreak(habit, logs, selectedDate)}</strong> day streak</span></div>
-            <div className="manage-habit__actions"><button className="icon-button" onClick={() => onEdit(habit)} aria-label={`Edit ${habit.name}`}><Icon name="edit" /></button><button className="icon-button icon-button--danger" onClick={() => { if (window.confirm(`Delete “${habit.name}”? Your historical values will remain in daily logs.`)) onDelete(habit.id) }} aria-label={`Delete ${habit.name}`}><Icon name="trash" /></button></div>
+            <div className="manage-habit__actions">
+              <button className="icon-button" onClick={() => onEdit(habit)} aria-label={`Edit ${habit.name}`} title="Edit"><Icon name="edit" /></button>
+              <button className="icon-button" onClick={() => onToggleArchive(habit.id)} aria-label={habit.archived ? `Restore ${habit.name}` : `Archive ${habit.name}`} title={habit.archived ? 'Restore habit' : 'Archive habit'}><Icon name={habit.archived ? 'restore' : 'archive'} /></button>
+              <button className="icon-button icon-button--danger" onClick={() => { if (window.confirm(`Delete “${habit.name}”? Your historical values will remain in daily logs.`)) onDelete(habit.id) }} aria-label={`Delete ${habit.name}`} title="Delete"><Icon name="trash" /></button>
+            </div>
           </article>
         })}
       </section>
 
-      {!filtered.length && <section className="empty-state card"><div>◌</div><h3>No habits here yet</h3><p>Create one that feels useful, not burdensome.</p><button className="button button--primary" onClick={onAdd}><Icon name="plus" /> Add your first habit</button></section>}
+      {!filtered.length && <section className="empty-state card"><div>◌</div><h3>{filter === 'archived' ? 'No archived habits' : 'No habits here yet'}</h3><p>{filter === 'archived' ? 'Archive a habit to pause it while keeping all of its past progress.' : 'Create one that feels useful, not burdensome.'}</p>{filter !== 'archived' && <button className="button button--primary" onClick={onAdd}><Icon name="plus" /> Add your first habit</button>}</section>}
     </div>
   )
 }

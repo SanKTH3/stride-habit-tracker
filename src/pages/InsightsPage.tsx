@@ -1,25 +1,32 @@
 import { useMemo, useState } from 'react'
-import type { DayLog, Habit } from '../types'
+import type { DayLog, Habit, StudySession, Subject } from '../types'
 import { addDays, addMonths, formatMonthYear, formatShortDate, formatShortDay, formatWeekRange, getMonth, getWeek, toDateKey } from '../lib/date'
 import { getBestStreak, getDayScore, getHabitProgress, getStreak } from '../lib/tracker'
+import { getRangeSubjectHours } from '../lib/study'
 import { Icon } from '../components/Icon'
 import { LineChart } from '../components/LineChart'
+import { ActivityHeatmap } from '../components/ActivityHeatmap'
 
 interface InsightsPageProps {
   habits: Habit[]
   logs: Record<string, DayLog>
+  subjects: Subject[]
+  sessions: StudySession[]
   onOpenMenu: () => void
 }
 
 type InsightRange = 'week' | 'month'
 
-export function InsightsPage({ habits, logs, onOpenMenu }: InsightsPageProps) {
-  const [selectedHabitId, setSelectedHabitId] = useState(habits[0]?.id ?? '')
+export function InsightsPage({ habits, logs, subjects, sessions, onOpenMenu }: InsightsPageProps) {
+  const activeHabits = useMemo(() => habits.filter((habit) => !habit.archived), [habits])
+  const [selectedHabitId, setSelectedHabitId] = useState(activeHabits[0]?.id ?? '')
   const [range, setRange] = useState<InsightRange>('week')
   const [anchorDate, setAnchorDate] = useState(new Date())
-  const selectedHabit = habits.find((habit) => habit.id === selectedHabitId) ?? habits[0]
+  const selectedHabit = activeHabits.find((habit) => habit.id === selectedHabitId) ?? activeHabits[0]
   const rangeDates = useMemo(() => range === 'week' ? getWeek(anchorDate, 1) : getMonth(anchorDate), [anchorDate, range])
   const rangeLabel = range === 'week' ? formatWeekRange(anchorDate) : formatMonthYear(anchorDate)
+  const subjectHours = useMemo(() => getRangeSubjectHours(sessions, subjects, rangeDates), [sessions, subjects, rangeDates])
+  const totalStudyHours = useMemo(() => Number(Object.values(subjectHours).reduce((sum, h) => sum + h, 0).toFixed(1)), [subjectHours])
 
   const points = useMemo(() => selectedHabit ? rangeDates.map((date, index) => ({
     label: range === 'week' || index === 0 || index === rangeDates.length - 1 || date.getDate() % 5 === 0 ? (range === 'week' ? formatShortDay(date).slice(0, 2) : String(date.getDate())) : '',
@@ -28,8 +35,8 @@ export function InsightsPage({ habits, logs, onOpenMenu }: InsightsPageProps) {
   })) : [], [selectedHabit, rangeDates, range, logs])
 
   const daysWithLogs = rangeDates.filter((date) => logs[toDateKey(date)])
-  const averageScore = daysWithLogs.length ? Math.round(daysWithLogs.reduce((sum, date) => sum + getDayScore(habits.filter((habit) => habit.schedule.includes(date.getDay())), logs[toDateKey(date)]), 0) / daysWithLogs.length) : 0
-  const topHabit = [...habits].sort((a, b) => {
+  const averageScore = daysWithLogs.length ? Math.round(daysWithLogs.reduce((sum, date) => sum + getDayScore(activeHabits.filter((habit) => habit.schedule.includes(date.getDay())), logs[toDateKey(date)]), 0) / daysWithLogs.length) : 0
+  const topHabit = [...activeHabits].sort((a, b) => {
     const score = (habit: Habit) => {
       const scheduled = daysWithLogs.filter((date) => habit.schedule.includes(date.getDay()))
       return scheduled.length ? scheduled.reduce((sum, date) => sum + getHabitProgress(habit, logs[toDateKey(date)]?.values[habit.id] ?? 0), 0) / scheduled.length : 0
@@ -53,8 +60,10 @@ export function InsightsPage({ habits, logs, onOpenMenu }: InsightsPageProps) {
       <section className="insight-metrics">
         <article className="insight-metric"><span>Overall rhythm</span><strong>{averageScore}%</strong><small><Icon name="arrow-up" /> Based on {daysWithLogs.length} tracked days</small></article>
         <article className="insight-metric"><span>Strongest habit</span><strong className="insight-metric__habit">{topHabit?.emoji} {topHabit?.name ?? '—'}</strong><small>{topRate}% average completion</small></article>
-        <article className="insight-metric"><span>Longest streak</span><strong>{Math.max(0, ...habits.map((habit) => getBestStreak(habit, logs)))} <i>days</i></strong><small>Your personal best</small></article>
+        <article className="insight-metric"><span>Longest streak</span><strong>{Math.max(0, ...activeHabits.map((habit) => getBestStreak(habit, logs)))} <i>days</i></strong><small>Your personal best</small></article>
       </section>
+
+      <ActivityHeatmap habits={activeHabits} logs={logs} />
 
       <section className="chart-card card">
         <div className="chart-card__header">
@@ -62,15 +71,42 @@ export function InsightsPage({ habits, logs, onOpenMenu }: InsightsPageProps) {
           <div className="chart-card__actions">
             <div className="segmented segmented--small"><button className={range === 'week' ? 'active' : ''} onClick={() => setRange('week')}>1 week</button><button className={range === 'month' ? 'active' : ''} onClick={() => setRange('month')}>Month</button></div>
             <div className="period-arrows"><button className="icon-button" onClick={() => movePeriod(-1)} aria-label={`Previous ${range}`}><Icon name="chevron-left" /></button><button className="icon-button" onClick={() => movePeriod(1)} aria-label={`Next ${range}`}><Icon name="chevron-right" /></button></div>
-            <select value={selectedHabit?.id} onChange={(event) => setSelectedHabitId(event.target.value)} aria-label="Habit to chart">{habits.map((habit) => <option key={habit.id} value={habit.id}>{habit.emoji} {habit.name}</option>)}</select>
+            <select value={selectedHabit?.id} onChange={(event) => setSelectedHabitId(event.target.value)} aria-label="Habit to chart">{activeHabits.map((habit) => <option key={habit.id} value={habit.id}>{habit.emoji} {habit.name}</option>)}</select>
           </div>
         </div>
-        {selectedHabit ? <><LineChart points={points} color={selectedHabit.color} max={Math.max(selectedHabit.target, ...points.map((point) => point.value))} suffix={` ${selectedHabit.unit}`} /><div className="chart-legend"><span><i style={{ background: selectedHabit.color }} /> {selectedHabit.name}</span><span>Goal: {selectedHabit.target} {selectedHabit.unit}</span></div></> : <p>Add a habit to see your progress.</p>}
+        {selectedHabit ? <><LineChart points={points} color={selectedHabit.color} max={Math.max(selectedHabit.target, ...points.map((point) => point.value))} target={selectedHabit.target} suffix={` ${selectedHabit.unit}`} /><div className="chart-legend"><span><i style={{ background: selectedHabit.color }} /> {selectedHabit.name}</span><span>Goal: {selectedHabit.target} {selectedHabit.unit}</span></div></> : <p>Add a habit to see your progress.</p>}
       </section>
+
+      {subjects.length > 0 && (
+        <section className="card study-insights-card">
+          <div className="section-heading section-heading--small">
+            <div>
+              <span className="eyebrow">ACADEMIC FOCUS · {range === 'week' ? 'THIS WEEK' : 'THIS MONTH'}</span>
+              <h2>Study hours by course ({totalStudyHours}h)</h2>
+            </div>
+          </div>
+          <div className="study-balance__grid">
+            {subjects.map((subject) => {
+              const hrs = subjectHours[subject.id] ?? 0
+              const target = range === 'week' ? subject.weeklyGoalHours : subject.weeklyGoalHours * 4
+              const pct = Math.min(100, Math.round((hrs / Math.max(target, 0.5)) * 100))
+              return (
+                <div key={subject.id} className="study-balance__item">
+                  <div className="study-balance__label">
+                    <span><i style={{ background: subject.color }} /> {subject.code ? `${subject.code} · ${subject.name}` : subject.name}</span>
+                    <b>{hrs}h / {target}h</b>
+                  </div>
+                  <div className="bar-progress"><span style={{ width: `${pct}%`, background: subject.color }} /></div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="insights-columns">
         <article className="card consistency-card"><div className="section-heading section-heading--small"><div><span className="eyebrow">COMPLETION</span><h2>Habit rhythms</h2></div></div><div className="consistency-list">
-          {habits.map((habit) => {
+          {activeHabits.map((habit) => {
             const scheduledDates = daysWithLogs.filter((date) => habit.schedule.includes(date.getDay()))
             const rate = scheduledDates.length ? Math.round(scheduledDates.reduce((sum, date) => sum + getHabitProgress(habit, logs[toDateKey(date)]?.values[habit.id] ?? 0), 0) / scheduledDates.length * 100) : 0
             return <div key={habit.id} className="consistency-row"><div className="habit-icon habit-icon--tiny" style={{ '--habit-color': habit.color } as React.CSSProperties}>{habit.emoji}</div><div><strong>{habit.name}</strong><div className="bar-progress"><span style={{ width: `${rate}%`, background: habit.color }} /></div></div><b>{rate}%</b></div>
