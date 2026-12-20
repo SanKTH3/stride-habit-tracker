@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AppView, Habit } from '../types'
 import { isHabitComplete } from '../lib/tracker'
 import { Icon, type IconName } from './Icon'
+import { HabitIcon } from './HabitIcon'
 
 export interface CommandPaletteProps {
   open: boolean
@@ -350,7 +351,7 @@ export function CommandPalette({
                     >
                       <span className="command-palette__item-icon" aria-hidden="true">
                         {item.emoji ? (
-                          <span>{item.emoji}</span>
+                          <HabitIcon value={item.emoji} />
                         ) : item.icon ? (
                           <Icon name={item.icon} />
                         ) : null}

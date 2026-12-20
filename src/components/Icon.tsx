@@ -7,7 +7,9 @@ export type IconName =
   | 'logout' | 'menu' | 'moon' | 'sun' | 'info' | 'arrow-up' | 'notes'
   | 'deadline' | 'bell' | 'mail' | 'grip' | 'archive' | 'restore'
   | 'search' | 'upload' | 'download' | 'zap' | 'book' | 'star'
-  | 'play' | 'pause' | 'sliders' | 'clock'
+  | 'play' | 'pause' | 'sliders' | 'clock' | 'dumbbell' | 'run'
+  | 'droplet' | 'lotus' | 'brain' | 'apple' | 'phone-off' | 'leaf'
+  | 'wallet' | 'pen'
 
 export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
   const common = {
@@ -61,6 +63,16 @@ export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGEle
     pause: <><path d="M8 5v14M16 5v14"/></>,
     sliders: <><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--surface)"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><circle cx="11" cy="18" r="2" fill="var(--surface)"/></>,
     clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+    dumbbell: <><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></>,
+    run: <><circle cx="15" cy="5" r="1.8"/><path d="m7 20 3.5-5.5L13 16l-1 4M10 11l3-2.5 3.5 2.5L19 9.5M8 14l2.5-3"/></>,
+    droplet: <path d="M12 3.5C12 3.5 6 10.2 6 14.5a6 6 0 0 0 12 0C18 10.2 12 3.5 12 3.5Z"/>,
+    lotus: <><path d="M12 5c2.2 3.2 2.2 6.8 0 10-2.2-3.2-2.2-6.8 0-10Z"/><path d="M12 15c3.6-.5 6.2-2.6 7-6-3 .5-5.4 2.2-7 6Z"/><path d="M12 15c-3.6-.5-6.2-2.6-7-6 3 .5 5.4 2.2 7 6Z"/><path d="M5 19h14"/></>,
+    brain: <><path d="M9.5 4.5a3.5 3.5 0 0 0-3.3 4.7A3.2 3.2 0 0 0 5 15a3.3 3.3 0 0 0 4.5 3.5V4.5Z"/><path d="M14.5 4.5a3.5 3.5 0 0 1 3.3 4.7A3.2 3.2 0 0 1 19 15a3.3 3.3 0 0 1-4.5 3.5V4.5Z"/><path d="M9.5 9.5H12m0 4.5h2.5"/></>,
+    apple: <><path d="M12 7c-2.5-1.5-6-.5-6 3.5 0 4.2 2.5 8.5 5 8.5 1 0 1-.5 1-.5s0 .5 1 .5c2.5 0 5-4.3 5-8.5 0-4-3.5-5-6-3.5Z"/><path d="M12 7c.2-2 1.5-3.5 3-4"/></>,
+    'phone-off': <><rect x="7" y="3" width="10" height="18" rx="2"/><path d="m3 3 18 18"/></>,
+    leaf: <><path d="M5 19C5 11 11 5 19 5c0 8-6 14-14 14Z"/><path d="M5 19 13 11"/></>,
+    wallet: <><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M16 12.5h5v3h-5a1.5 1.5 0 0 1 0-3Z"/></>,
+    pen: <><path d="m14 5 5 5L8 21H3v-5L14 5Z"/></>,
   }
 
   return <svg viewBox="0 0 24 24" aria-hidden="true" {...common} {...props}>{paths[name]}</svg>

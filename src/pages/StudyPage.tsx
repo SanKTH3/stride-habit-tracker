@@ -483,7 +483,7 @@ export function StudyPage({
               <span>Auto-log to habit</span>
               <select value={manualHabitId} onChange={(e) => setManualHabitId(e.target.value)}>
                 <option value="">None</option>
-                {habits.filter((h) => !h.archived).map((h) => <option key={h.id} value={h.id}>{h.emoji} {h.name}</option>)}
+                {habits.filter((h) => !h.archived).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
               </select>
             </label>
           </div>

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Habit, HabitKind, TrackingType } from '../types'
 import { makeId } from '../lib/tracker'
 import { Icon, type IconName } from './Icon'
+import { HABIT_ICON_OPTIONS, HabitIcon } from './HabitIcon'
 
 interface HabitModalProps {
   habit?: Habit | null
@@ -10,25 +11,6 @@ interface HabitModalProps {
 }
 
 const COLORS = ['#5fb3a1', '#2f7767', '#4d91b8', '#7773a8', '#d48b52', '#bd665f', '#c09a38', '#9b6588']
-
-const HABIT_ICONS: { symbol: string; label: string }[] = [
-  { symbol: '🎯', label: 'Focus & goals' },
-  { symbol: '📚', label: 'Study & reading' },
-  { symbol: '⏱️', label: 'Deep work' },
-  { symbol: '💪', label: 'Workout' },
-  { symbol: '🏃', label: 'Run & walk' },
-  { symbol: '💧', label: 'Hydration' },
-  { symbol: '😴', label: 'Sleep' },
-  { symbol: '🧘', label: 'Mindfulness' },
-  { symbol: '✍️', label: 'Writing & notes' },
-  { symbol: '🧠', label: 'Learning' },
-  { symbol: '🍎', label: 'Nutrition' },
-  { symbol: '📵', label: 'Less screen time' },
-  { symbol: '☀️', label: 'Morning routine' },
-  { symbol: '🌿', label: 'Outdoors' },
-  { symbol: '💰', label: 'Finance' },
-  { symbol: '✅', label: 'General check-in' },
-]
 
 const DAYS = [
   { label: 'Mon', short: 'M', value: 1 },
@@ -49,7 +31,7 @@ const TRACKING_OPTIONS: { value: TrackingType; icon: IconName; label: string; hi
 export function HabitModal({ habit, onClose, onSave }: HabitModalProps) {
   const [name, setName] = useState(habit?.name ?? '')
   const [description, setDescription] = useState(habit?.description ?? '')
-  const [emoji, setEmoji] = useState(habit?.emoji ?? '🎯')
+  const [emoji, setEmoji] = useState(habit?.emoji ?? 'icon:target')
   const [color, setColor] = useState(habit?.color ?? COLORS[0])
   const [kind, setKind] = useState<HabitKind>(habit?.kind ?? 'positive')
   const [trackingType, setTrackingType] = useState<TrackingType>(habit?.trackingType ?? 'check')
@@ -116,7 +98,7 @@ export function HabitModal({ habit, onClose, onSave }: HabitModalProps) {
                 aria-label="Choose habit icon"
                 title="Change icon"
               >
-                <span>{emoji}</span>
+                <HabitIcon value={emoji} />
               </button>
             </div>
             <label className="field field--grow habit-identity__name">
@@ -127,18 +109,19 @@ export function HabitModal({ habit, onClose, onSave }: HabitModalProps) {
 
           {iconPickerOpen && (
             <div className="icon-picker-grid" role="listbox" aria-label="Habit icons">
-              {HABIT_ICONS.map((item) => (
+              {HABIT_ICON_OPTIONS.map((item) => (
                 <button
-                  key={item.symbol}
+                  key={item.value}
                   type="button"
                   role="option"
-                  aria-selected={emoji === item.symbol}
-                  className={`icon-picker-btn ${emoji === item.symbol ? 'icon-picker-btn--active' : ''}`}
+                  aria-selected={emoji === item.value}
+                  className={`icon-picker-btn ${emoji === item.value ? 'icon-picker-btn--active' : ''}`}
                   style={{ '--habit-color': color } as React.CSSProperties}
-                  onClick={() => { setEmoji(item.symbol); setIconPickerOpen(false) }}
+                  onClick={() => { setEmoji(item.value); setIconPickerOpen(false) }}
                   title={item.label}
+                  aria-label={item.label}
                 >
-                  {item.symbol}
+                  <Icon name={item.icon} />
                 </button>
               ))}
             </div>

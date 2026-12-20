@@ -481,12 +481,14 @@ svg { width: 22px; height: 22px; }
 .habit-identity { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 18px; }
 .habit-identity__icon-col { display: flex; flex-direction: column; gap: 7px; flex: 0 0 auto; }
 .habit-identity__name { margin-bottom: 0; }
-.emoji-preview { width: 48px; height: 43px; padding: 0; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--habit-color) 35%, var(--border)); border-radius: 11px; color: var(--habit-color); background: color-mix(in srgb, var(--habit-color) 14%, var(--surface-2)); font-size: 1.3rem; transition: .15s; }
+.emoji-preview { width: 48px; height: 43px; padding: 0; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--habit-color) 35%, var(--border)); border-radius: 11px; color: var(--habit-color); background: color-mix(in srgb, var(--habit-color) 14%, var(--surface-2)); font-size: 1.2rem; transition: .15s; }
+.emoji-preview svg { width: 20px; height: 20px; }
 .emoji-preview:hover, .emoji-preview--open { border-color: var(--habit-color); background: color-mix(in srgb, var(--habit-color) 20%, var(--surface)); }
 .icon-picker-grid { margin: -8px 0 18px; padding: 10px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
-.icon-picker-btn { height: 38px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 10px; background: transparent; font-size: 1.2rem; transition: .12s; }
-.icon-picker-btn:hover { background: var(--surface); border-color: var(--border); }
-.icon-picker-btn--active { background: color-mix(in srgb, var(--habit-color, var(--accent)) 18%, var(--surface)); border-color: var(--habit-color, var(--accent)); }
+.icon-picker-btn { height: 38px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); transition: .12s; }
+.icon-picker-btn svg { width: 18px; height: 18px; }
+.icon-picker-btn:hover { background: var(--surface); border-color: var(--border); color: var(--text); }
+.icon-picker-btn--active { background: color-mix(in srgb, var(--habit-color, var(--accent)) 18%, var(--surface)); border-color: var(--habit-color, var(--accent)); color: var(--habit-color, var(--accent)); }
 .tracking-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tracking-options button { min-height: 64px; padding: 10px 11px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 12px; color: var(--muted); background: var(--surface-2); text-align: left; transition: .15s; }
 .tracking-options b { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 9px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }

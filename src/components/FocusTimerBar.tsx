@@ -258,7 +258,7 @@ export function FocusTimerBar({
             >
               <option value="">No linked habit</option>
               {activeHabits.map((h) => (
-                <option key={h.id} value={h.id}>Auto-log → {h.emoji} {h.name}</option>
+                <option key={h.id} value={h.id}>Auto-log → {h.name}</option>
               ))}
             </select>
           </div>

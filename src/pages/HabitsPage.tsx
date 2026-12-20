@@ -3,6 +3,7 @@ import type { DayLog, Habit } from '../types'
 import { addDays, formatLongDate, fromDateKey, isSameDay, relativeDate, toDateKey } from '../lib/date'
 import { formatHabitValue, getBestStreak, getStreak, isHabitComplete } from '../lib/tracker'
 import { Icon } from '../components/Icon'
+import { HabitIcon } from '../components/HabitIcon'
 import { HabitReorderControls } from '../components/HabitReorderControls'
 import { useHabitReorder, type ReorderHabits } from '../hooks/useHabitReorder'
 
@@ -68,7 +69,7 @@ export function HabitsPage({ habits, logs, restDays, selectedDate, onSelectDate,
           const reorder = bindingsFor(habit.id)
           return <article {...reorder.itemProps} className={`manage-habit card sortable-habit ${habit.schedule.includes(selectedDate.getDay()) && isHabitComplete(habit, selectedLog?.values[habit.id] ?? 0) ? 'manage-habit--complete' : ''} ${reorder.isDragging ? 'sortable-habit--dragging' : ''} ${reorder.isDragOver ? 'sortable-habit--over' : ''}`} key={habit.id} style={{ '--habit-color': habit.color } as React.CSSProperties}>
             <HabitReorderControls vertical habitName={habit.name} handleProps={reorder.handleProps} canMoveUp={reorder.canMoveUp} canMoveDown={reorder.canMoveDown} moveUp={reorder.moveUp} moveDown={reorder.moveDown} />
-            <div className="habit-icon">{habit.emoji}</div>
+            <div className="habit-icon"><HabitIcon value={habit.emoji} /></div>
             <div className="manage-habit__name"><div><h3>{habit.name}</h3><span className={`kind-pill kind-pill--${habit.kind}`}>{habit.kind === 'positive' ? 'Build' : habit.kind === 'negative' ? 'Reduce' : 'Track'}</span></div><p>{habit.description || 'No description'}</p></div>
             <div className="manage-habit__target"><span>{habit.schedule.includes(selectedDate.getDay()) ? 'Recorded this day' : 'Not scheduled'}</span><strong>{habit.schedule.includes(selectedDate.getDay()) ? `${formatHabitValue(habit, selectedLog?.values[habit.id] ?? 0)} · goal ${habit.trackingType === 'check' ? 'done' : `${habit.target} ${habit.unit}`}` : '—'}</strong></div>
             <div className="manage-habit__streak"><Icon name="flame" /><span><strong>{getStreak(habit, logs, selectedDate, restDays)}</strong> day streak</span></div>

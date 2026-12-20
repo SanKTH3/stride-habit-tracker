@@ -3,6 +3,7 @@ import { STARTER_HABITS, STARTER_SUBJECTS } from '../data/sample'
 import { makeId } from '../lib/tracker'
 import type { Subject } from '../types'
 import { Icon } from './Icon'
+import { HabitIcon } from './HabitIcon'
 
 interface OnboardingModalProps {
   initialName: string
@@ -309,7 +310,7 @@ export function OnboardingModal({
                       onClick={() => toggleHabit(habit.id)}
                     >
                       <span className="onboarding__habit-icon" aria-hidden="true">
-                        {habit.emoji}
+                        <HabitIcon value={habit.emoji} />
                       </span>
                       <span className="onboarding__habit-info">
                         <strong>{habit.name}</strong>

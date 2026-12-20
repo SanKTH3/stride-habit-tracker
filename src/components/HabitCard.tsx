@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Habit } from '../types'
 import { formatHabitValue, getHabitProgress, isHabitComplete } from '../lib/tracker'
 import { Icon } from './Icon'
+import { HabitIcon } from './HabitIcon'
 import { HabitReorderControls } from './HabitReorderControls'
 import type { HabitReorderBindings } from '../hooks/useHabitReorder'
 
@@ -87,7 +88,7 @@ export function HabitCard({ habit, value, streak = 0, onChange, onEdit, reorder 
   return (
     <article {...reorder?.itemProps} className={`habit-card sortable-habit ${complete ? 'habit-card--complete' : ''} ${reorder?.isDragging ? 'sortable-habit--dragging' : ''} ${reorder?.isDragOver ? 'sortable-habit--over' : ''}`} style={{ '--habit-color': habit.color } as React.CSSProperties}>
       <div className="habit-card__top">
-        <div className="habit-icon">{habit.emoji}</div>
+        <div className="habit-icon"><HabitIcon value={habit.emoji} /></div>
         <div className="habit-card__tools">
           {streak > 0 && <span className="streak-badge" title={`${streak}-day streak`}><Icon name="flame" /> {streak}d</span>}
           {reorder && <HabitReorderControls habitName={habit.name} handleProps={reorder.handleProps} canMoveUp={reorder.canMoveUp} canMoveDown={reorder.canMoveDown} moveUp={reorder.moveUp} moveDown={reorder.moveDown} />}
@@ -123,7 +124,7 @@ export function HabitCard({ habit, value, streak = 0, onChange, onEdit, reorder 
 export function CompactHabitRow({ habit, value, onChange }: Pick<HabitCardProps, 'habit' | 'value' | 'onChange'>) {
   return (
     <div className="compact-habit" style={{ '--habit-color': habit.color } as React.CSSProperties}>
-      <div className="habit-icon habit-icon--small">{habit.emoji}</div>
+      <div className="habit-icon habit-icon--small"><HabitIcon value={habit.emoji} /></div>
       <div className="compact-habit__body"><strong>{habit.name}</strong><span>{formatHabitValue(habit, value)} · target {habit.target} {habit.unit}</span></div>
       {habit.trackingType !== 'check' ? <FreeNumberInput value={value} onCommit={onChange} label={`${habit.name} amount`} /> : <button className={`round-action ${isHabitComplete(habit, value) ? 'active' : ''}`} onClick={() => onChange(isHabitComplete(habit, value) ? 0 : 1)}><Icon name="check" /></button>}
     </div>
